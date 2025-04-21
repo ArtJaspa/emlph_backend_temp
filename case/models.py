@@ -12,6 +12,7 @@ class Case(models.Model):
     number = models.CharField(max_length = 255)
     decision_date = models.DateField()
     full_text = models.TextField()
+    trysad = [models.TextField()]
     ponente = models.CharField(max_length = 255)
     division = models.CharField(max_length = 255)
     practice_area = models.ManyToManyField(PracticeArea, blank=True)
