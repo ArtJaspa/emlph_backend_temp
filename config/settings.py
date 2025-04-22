@@ -22,7 +22,9 @@ ALLOWED_HOSTS = [
     'localhost',
     '127.0.0.1',
     '10.160.153.57',
-    '10.160.153.131'
+    '10.160.153.131',
+    '10.160.179.195',
+    '10.160.150.165'
 ]
 
 INSTALLED_APPS = [
@@ -121,6 +123,11 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
      'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated'
+    ],
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 10,
 }
 
 DATABASES = {

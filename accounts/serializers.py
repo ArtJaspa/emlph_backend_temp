@@ -1,6 +1,7 @@
 # serializers.py
 from djoser.serializers import UserCreateSerializer,UserSerializer
 from accounts.models import User
+from rest_framework.serializers import ModelSerializer
 
 class UserCreateSerializer(UserCreateSerializer):
     class Meta:
@@ -20,5 +21,11 @@ class UserCreateSerializer(UserCreateSerializer):
 
 class UserSerializer(UserSerializer):
     class Meta:
-        model = CustomUser
+        model = User
         fields = ('id', 'email', 'first_name', 'last_name', 'occupation', 'company')
+
+
+class CurrentUserSerializer(ModelSerializer):
+    class Meta:
+        model = User
+        fields = ['first_name', 'last_name', 'email']

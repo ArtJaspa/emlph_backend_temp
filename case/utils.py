@@ -1,4 +1,4 @@
-# your_app/utils.py
+
 from django.utils import timezone
 from xml.etree import ElementTree as ET
 from case.models import Case
@@ -35,19 +35,11 @@ def extract_case_from_xml(xml_content):
             elif tag == 'date':
                 decision_date = elem.attrib.get('date')
 
-    print('GR NUMBER:', gr_number)
-    print('DECISION DATE:', decision_date)
-    print('CASE TITLE:', ''.join(caseTitle.itertext()))
-    print('PONENTE:', ''.join(judge.itertext()))
-    print('COURT:', ''.join(court.itertext()))
-
-
-
     case_data = {
         'title':''.join(caseTitle.itertext()),
         'number': gr_number,
         'decision_date': decision_date,
-        'full_text': ''.join(judgment_body.itertext()),
+        'full_text': ''.join(judgment_body.itertext()).strip(),
         'ponente': ''.join(judge.itertext()),
         'division': ''.join(court.itertext()),
     }
@@ -59,7 +51,8 @@ def extract_case_from_xml(xml_content):
         decision_date=case_data['decision_date'],
         full_text=case_data['full_text'],
         ponente=case_data['ponente'],
-        division=case_data['division'],
+        division=case_data['division'],\
+        raw_xml = xml_content
     )
 
     case.save()

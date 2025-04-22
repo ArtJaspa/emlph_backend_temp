@@ -3,12 +3,16 @@ from .helpers import generate_unique_case_id
 
 
 class PracticeArea(models.Model):
-     name = models.CharField(max_length=100)
+    name = models.CharField(max_length=100)
+    def __str__(self):
+        return f'{self.name}'
+
+
 
 
 class Case(models.Model):
     id = models.CharField(primary_key=True, max_length=50, editable=False)
-    title = models.CharField(max_length=255)
+    title = models.TextField()
     number = models.CharField(max_length = 255)
     decision_date = models.DateField()
     full_text = models.TextField()
@@ -22,6 +26,7 @@ class Case(models.Model):
         null=True,
         blank=True
     )
+    raw_xml = models.TextField(null=True, blank=True)
 
     def save(self, *args, **kwargs):
             if not self.id:
