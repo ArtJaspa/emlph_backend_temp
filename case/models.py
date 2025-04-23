@@ -28,6 +28,14 @@ class Case(models.Model):
     )
     raw_xml = models.TextField(null=True, blank=True)
 
+
+    CASE_STATUS_CHOICES = [
+         ('live', 'LIVE'),
+         ('raw','RAW'),
+         ('processing','PROCESSING')
+    ]
+    status = models.CharField(max_length=50, choices=CASE_STATUS_CHOICES, default='raw')
+
     def save(self, *args, **kwargs):
             if not self.id:
                 # Passing a function that checks for existing IDs

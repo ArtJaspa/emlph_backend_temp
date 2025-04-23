@@ -22,3 +22,4 @@ class CaseDetailSerializer(ModelSerializer):
     class Meta:
         model = Case
         fields = ['id','title','number','decision_date','ponente','division', 'full_text']
+
