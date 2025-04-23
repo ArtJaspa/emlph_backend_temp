@@ -22,7 +22,7 @@ class UserCreateSerializer(UserCreateSerializer):
 class UserSerializer(UserSerializer):
     class Meta:
         model = User
-        fields = ('id', 'email', 'first_name', 'last_name', 'occupation', 'company')
+        fields = ('id', 'email', 'first_name', 'last_name', 'occupation', 'company','is_active')
 
 
 class CurrentUserSerializer(ModelSerializer):

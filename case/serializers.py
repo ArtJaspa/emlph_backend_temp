@@ -1,16 +1,13 @@
-from rest_framework.serializers import ModelSerializer, CharField, IntegerField
+from rest_framework.serializers import (
+    ModelSerializer,
+    CharField,
+    IntegerField,
+    SerializerMethodField
+)
+
 from .models import Case
+from .utils import extract_title_numbers_from_xml
 
-    # id = models.CharField(primary_key=True, max_length=50, editable=False)
-    # title = models.CharField(max_length=255)
-    # number = models.CharField(max_length = 255)
-    # decision_date = models.DateField()
-
-    # # legal_area = models.CharField(max_length = 255)
-    # full_text = models.TextField()
-    # # citations = models.ManyToManyField
-    # ponente = models.CharField(max_length = 255)
-    # division = models.CharField(max_length = 255)
 class CaseSerializer(ModelSerializer):
     headline = CharField( read_only = True)
     hit_count = IntegerField()
@@ -19,7 +16,12 @@ class CaseSerializer(ModelSerializer):
         fields = ['id','title','number','decision_date','ponente','division','headline', 'hit_count']
 
 class CaseDetailSerializer(ModelSerializer):
+    title_numbers = SerializerMethodField()
     class Meta:
         model = Case
-        fields = ['id','title','number','decision_date','ponente','division', 'full_text']
+        fields = ['id','decision_date','ponente','division','title_numbers']
 
+    def get_title_numbers(self, obj):
+
+        title_numbers = extract_title_numbers_from_xml(obj.raw_xml)
+        return title_numbers

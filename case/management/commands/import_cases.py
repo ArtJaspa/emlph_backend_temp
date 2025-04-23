@@ -53,6 +53,6 @@ class Command(BaseCommand):
                     xml_content = f.read()
                     case = extract_case_from_xml(xml_content)
                     case.save()
-                    self.stdout.write(self.style.SUCCESS(f"✅ Imported '{file_name}' as case: {case.title}"))
+                    self.stdout.write(self.style.SUCCESS(f"✅ Imported '{file_name}' as case: {case.primary_title}"))
             except Exception as e:
                 self.stderr.write(self.style.ERROR(f"❌ Failed to import '{file_name}': {e}"))

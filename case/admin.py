@@ -3,6 +3,7 @@ from .models import (
     Case,
     Citation,
     PracticeArea,
+
 )
 # Register your models here.
 admin.site.register(Case)

@@ -98,6 +98,10 @@ DJOSER = {
     'LOGIN FIELD' : 'email',
     "PERMISSIONS": {
         "user_create": ["rest_framework.permissions.AllowAny"],
+         "user_list": ["rest_framework.permissions.IsAdminUser"],
+    },
+    'SERIALIZERS':{
+"user": "accounts.serializers.UserSerializer",
     }
     # 'ACTIVATION_URL': 'activate/{uid}/{token}',
     # 'SEND_ACTIVATION_EMAIL': True,

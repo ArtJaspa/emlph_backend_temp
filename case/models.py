@@ -1,5 +1,6 @@
 from django.db import models
 from .helpers import generate_unique_case_id
+from django.core.exceptions import ValidationError
 
 
 class PracticeArea(models.Model):
@@ -12,11 +13,10 @@ class PracticeArea(models.Model):
 
 class Case(models.Model):
     id = models.CharField(primary_key=True, max_length=50, editable=False)
-    title = models.TextField()
-    number = models.CharField(max_length = 255)
+    primary_title = models.TextField()
+    primary_docket = models.CharField(max_length=255)
     decision_date = models.DateField()
     full_text = models.TextField()
-    trysad = [models.TextField()]
     ponente = models.CharField(max_length = 255)
     division = models.CharField(max_length = 255)
     practice_area = models.ManyToManyField(PracticeArea, blank=True)
@@ -28,7 +28,6 @@ class Case(models.Model):
     )
     raw_xml = models.TextField(null=True, blank=True)
 
-
     CASE_STATUS_CHOICES = [
          ('live', 'LIVE'),
          ('raw','RAW'),
@@ -36,15 +35,19 @@ class Case(models.Model):
     ]
     status = models.CharField(max_length=50, choices=CASE_STATUS_CHOICES, default='raw')
 
-    def save(self, *args, **kwargs):
-            if not self.id:
-                # Passing a function that checks for existing IDs
-                self.id = generate_unique_case_id(
-                    self.decision_date,
-                    self.number,
-                    case_exists_func=lambda case_id: Case.objects.filter(id=case_id).exists()
-                )
-            super().save(*args, **kwargs)
+    def clean(self):
+        super().clean()  # Call parent clean method
+        # Check if the combination of primary_number and decision_date already exists
+        if Case.objects.filter(primary_docket=self.primary_docket, decision_date=self.decision_date).exclude(id=self.id).exists():
+            raise ValidationError(
+                {'primary_number': f"A case with the GR Number {self.primary_docket} and Decision Date {self.decision_date} already exists."}
+            )
+
+    class Meta:
+        unique_together = ('primary_docket', 'decision_date')
+
+    def __str__(self):
+        return f'{self.primary_docket} |  {self.decision_date}'
 
 
 class Citation(models.Model):
