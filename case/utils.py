@@ -66,9 +66,6 @@ def extract_case_from_xml(xml_content):
     new_case.save()
 
     return new_case
-
-
-
 def extract_case_data_from_xml(xml_content):
     ns = {'phillaw': 'redphil/resources/schema'}
     try:
@@ -80,6 +77,9 @@ def extract_case_data_from_xml(xml_content):
         decision = judgment_body.find('phillaw:decision', ns)
         level = decision.find('phillaw:level', ns)
         content = level.find('phillaw:content', ns)
+        meta = judgment.find('phillaw:meta',ns)
+        notes_xml = meta.find('phillaw:notes',ns)
+        note_list = notes_xml.findall('phillaw:note', ns)
 
         if content is None:
             print('Content None')
@@ -87,7 +87,11 @@ def extract_case_data_from_xml(xml_content):
 
         gr_pairs = []
         paragraphs = []
+        notes = []
         current_number = None
+
+
+
 
         for child in content:
             tag = child.tag.split('}')[-1]  # get tag name without namespace
@@ -108,53 +112,100 @@ def extract_case_data_from_xml(xml_content):
                 })
                 current_number = None
             else:
+
                 html = element_to_html(child, ns)
                 paragraphs.append(html)
 
-        for p in paragraphs:
-            print(p)
+        for note in note_list:
+            content = note.find('phillaw:content',ns)
+            eid = note.attrib.get('eId')
+            print('eid',eid)
+            for item in content:
+                sup = item.findall('.//phillaw:sup',ns)
+                for s in sup:
+                    s.attrib['data-eid'] = eid
+                note_html = element_to_html(item, ns, note_eid=eid)
+                print(note_html)
+                notes.append(note_html)
 
 
 
-        return gr_pairs, paragraphs
+
+
+        return gr_pairs, paragraphs, notes
 
     except ET.ParseError:
         return []
-def element_to_html(elem, ns):
+def element_to_html(elem, ns, note_eid = None):
     tag = elem.tag.split('}')[-1]
-    inner_html = ''.join(element_to_html(child, ns) for child in elem)
-    text = (elem.text or '') + inner_html + (elem.tail or '')
+    content = elem.text or ''
+
+    for child in elem:
+        content += element_to_html(child, ns, note_eid=note_eid)
+        if child.tail:
+            content += child.tail
 
     if tag == 'p':
-        return f"<p>{text}</p>"
+        return f"<p>{content}</p>"
     elif tag == 'heading':
-        return f"<h2>{text}</h2>"
+        return f"<h2>{content}</h2>"
     elif tag == 'noteRef':
         href = elem.attrib.get('href', '#')
-        return f'<a href="{href}" class="note-ref">{text}</a>'
+        href_without_hash = href.replace("#","")
+        return f'<a href="{href}" id="ref{href_without_hash}"  class="note-ref">{content}</a>'
     elif tag == 'ref':
         href = elem.attrib.get('href', '#')
-        return f'<a href="{href}" class="ref citation">{text}</a>'
+        return f'<a href="{href}" class="citation">{content}</a>'
     elif tag == 'sup':
-        return f"<sup>{text}</sup>"
+            if note_eid is not None:
+                return f'<sup><a id="{note_eid}" href="#ref{note_eid}">{content}</a></sup>'
+            return f"<sup>{content}</sup>"
     elif tag == 'i':
-        return f"<i>{text}</i>"
+        return f"<i>{content}</i>"
     elif tag == 'b':
-        return f"<b>{text}</b>"
+        return f"<b>{content}</b>"
     elif tag in ['ol', 'ul']:
-        items = ''.join(element_to_html(child, ns) for child in elem)
-        return f"<{tag}>{items}</{tag}>"
+        return f"<{tag}>{content}</{tag}>"
     elif tag == 'li':
-        return f"<li>{text}</li>"
+        return f"<li>{content}</li>"
     elif tag == 'table':
-        rows = ''.join(element_to_html(child, ns) for child in elem)
-        return f"<table>{rows}</table>"
+        return f"<table>{content}</table>"
     elif tag == 'tr':
-        cells = ''.join(element_to_html(child, ns) for child in elem)
-        return f"<tr>{cells}</tr>"
+        return f"<tr>{content}</tr>"
     elif tag == 'td':
-        return f"<td>{text}</td>"
+        return f"<td>{content}</td>"
     elif tag == 'th':
-        return f"<th>{text}</th>"
+        return f"<th>{content}</th>"
     else:
-        return text  # fallback for unknown tags
+        return content
+
+def wrap_text_with_ref(elem, target_text, ns, href="dummy"):
+    for child in list(elem):
+        wrap_text_with_ref(child, target_text, ns, href)
+
+    if elem.text and target_text in elem.text:
+        if elem.tag.endswith('ref'):
+            return  # already a ref, skip
+
+        parts = elem.text.split(target_text, 1)
+        if len(parts) == 2:
+            before, after = parts
+
+            ref_elem = ET.Element('{redphil/resources/schema}ref')
+            ref_elem.set('href', href)
+            ref_elem.text = target_text
+
+            # Insert the new structure
+            elem.text = before
+            elem.insert(0, ref_elem)
+            ref_elem.tail = after
+
+
+def create_new_ref_to_xml(case, target_text):
+    ns = {'phillaw': 'redphil/resources/schema'}
+    try:
+        root = ET.fromstring(case.raw_xml)
+        judgment = root.find('phillaw:judgment', ns)
+
+    except ET.ParseError as e:
+        return None

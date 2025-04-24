@@ -18,16 +18,18 @@ class CaseSerializer(ModelSerializer):
 class CaseDetailSerializer(ModelSerializer):
     title_numbers = SerializerMethodField()
     paragraphs = SerializerMethodField()
+    notes = SerializerMethodField()
     class Meta:
         model = Case
-        fields = ['id','primary_title','primary_docket','decision_date','ponente','division','title_numbers','paragraphs']
+        fields = ['id','primary_title','primary_docket','decision_date','ponente','division','title_numbers','notes','paragraphs']
 
     def _extract_case_data(self, obj):
         if not hasattr(self,'_extracted_data'):
-            title_numbers, paragraphs =extract_case_data_from_xml(obj.raw_xml)
+            title_numbers, paragraphs, notes =extract_case_data_from_xml(obj.raw_xml)
             self._extracted_data = {
                 'title_numbers':title_numbers,
-                'paragraphs': paragraphs
+                'paragraphs': paragraphs,
+                'notes':notes
             }
         return self._extracted_data
 
@@ -37,6 +39,9 @@ class CaseDetailSerializer(ModelSerializer):
 
     def get_paragraphs (self, obj):
         return self._extract_case_data(obj)['paragraphs']
+
+    def get_notes(self, obj):
+        return self._extract_case_data(obj)['notes']
 
 class CreateCitationSerializer(ModelSerializer):
     pass
