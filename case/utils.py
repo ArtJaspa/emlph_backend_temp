@@ -69,7 +69,7 @@ def extract_case_from_xml(xml_content):
 
 
 
-def extract_title_numbers_from_xml(xml_content):
+def extract_case_data_from_xml(xml_content):
     ns = {'phillaw': 'redphil/resources/schema'}
     try:
         root = ET.fromstring(xml_content)
@@ -86,12 +86,15 @@ def extract_title_numbers_from_xml(xml_content):
             return []
 
         gr_pairs = []
+        paragraphs = []
         current_number = None
 
         for child in content:
             tag = child.tag.split('}')[-1]  # get tag name without namespace
 
-            if tag == 'citation':
+            if tag == 'court' or tag == 'caseNumber'  or tag == 'judge':
+                continue
+            elif tag == 'citation':
                 ref = child.find('.//phillaw:ref', ns)
                 if ref is not None:
                     number = ''.join(ref.itertext()).strip()
@@ -103,9 +106,55 @@ def extract_title_numbers_from_xml(xml_content):
                     "number": current_number,
                     "title": title
                 })
-                current_number = None  # reset after pairing
+                current_number = None
+            else:
+                html = element_to_html(child, ns)
+                paragraphs.append(html)
 
-        return gr_pairs
+        for p in paragraphs:
+            print(p)
+
+
+
+        return gr_pairs, paragraphs
 
     except ET.ParseError:
         return []
+def element_to_html(elem, ns):
+    tag = elem.tag.split('}')[-1]
+    inner_html = ''.join(element_to_html(child, ns) for child in elem)
+    text = (elem.text or '') + inner_html + (elem.tail or '')
+
+    if tag == 'p':
+        return f"<p>{text}</p>"
+    elif tag == 'heading':
+        return f"<h2>{text}</h2>"
+    elif tag == 'noteRef':
+        href = elem.attrib.get('href', '#')
+        return f'<a href="{href}" class="note-ref">{text}</a>'
+    elif tag == 'ref':
+        href = elem.attrib.get('href', '#')
+        return f'<a href="{href}" class="ref citation">{text}</a>'
+    elif tag == 'sup':
+        return f"<sup>{text}</sup>"
+    elif tag == 'i':
+        return f"<i>{text}</i>"
+    elif tag == 'b':
+        return f"<b>{text}</b>"
+    elif tag in ['ol', 'ul']:
+        items = ''.join(element_to_html(child, ns) for child in elem)
+        return f"<{tag}>{items}</{tag}>"
+    elif tag == 'li':
+        return f"<li>{text}</li>"
+    elif tag == 'table':
+        rows = ''.join(element_to_html(child, ns) for child in elem)
+        return f"<table>{rows}</table>"
+    elif tag == 'tr':
+        cells = ''.join(element_to_html(child, ns) for child in elem)
+        return f"<tr>{cells}</tr>"
+    elif tag == 'td':
+        return f"<td>{text}</td>"
+    elif tag == 'th':
+        return f"<th>{text}</th>"
+    else:
+        return text  # fallback for unknown tags

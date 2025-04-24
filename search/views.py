@@ -39,7 +39,7 @@ class SearchView(APIView):
             return Response({'message':'query is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
 
-        search_vector = SearchVector("title","full_text")
+        search_vector = SearchVector("primary_title","full_text")
         search_query = SearchQuery(query)
         search_headline = SearchHeadline(
                 "full_text",
