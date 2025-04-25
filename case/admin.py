@@ -4,8 +4,12 @@ from .models import (
     Citation,
     PracticeArea,
 
-)
+        )
+
+class CustomCaseAdmin(admin.ModelAdmin):
+    list_display = ('id', '__str__')
+
 # Register your models here.
-admin.site.register(Case)
+admin.site.register(Case, CustomCaseAdmin)
 admin.site.register(Citation)
 admin.site.register(PracticeArea)

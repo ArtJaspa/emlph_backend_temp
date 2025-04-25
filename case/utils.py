@@ -53,7 +53,7 @@ def extract_case_from_xml(xml_content):
 
 
     new_case = Case(
-        id=judgment.attrib['name'],#change this to format
+        id=judgment.attrib['name'],
         primary_docket =case_data['primary_gr'],
         primary_title = case_data['primary_title'],
         decision_date=case_data['decision_date'] or date.today(),
@@ -64,16 +64,16 @@ def extract_case_from_xml(xml_content):
     )
 
     new_case.save()
-
     return new_case
-def extract_case_data_from_xml(xml_content):
+
+
+def extract_case_data_from_xml(xml_content, is_staff = False):
+    print('isStaff', is_staff)
     ns = {'phillaw': 'redphil/resources/schema'}
     try:
         root = ET.fromstring(xml_content)
-
         judgment = root.find('phillaw:judgment', ns)
         judgment_body = judgment.find('phillaw:judgmentBody', ns)
-
         decision = judgment_body.find('phillaw:decision', ns)
         level = decision.find('phillaw:level', ns)
         content = level.find('phillaw:content', ns)
@@ -82,16 +82,15 @@ def extract_case_data_from_xml(xml_content):
         note_list = notes_xml.findall('phillaw:note', ns)
 
         if content is None:
-            print('Content None')
             return []
 
         gr_pairs = []
         paragraphs = []
         notes = []
+        citations = []
         current_number = None
 
-
-
+        citation_list = content.findall('.//phillaw:ref',ns)
 
         for child in content:
             tag = child.tag.split('}')[-1]  # get tag name without namespace
@@ -113,35 +112,52 @@ def extract_case_data_from_xml(xml_content):
                 current_number = None
             else:
 
-                html = element_to_html(child, ns)
+                html = element_to_html(child, ns, is_staff=is_staff)
                 paragraphs.append(html)
 
         for note in note_list:
             content = note.find('phillaw:content',ns)
             eid = note.attrib.get('eId')
-            print('eid',eid)
             for item in content:
                 sup = item.findall('.//phillaw:sup',ns)
                 for s in sup:
                     s.attrib['data-eid'] = eid
-                note_html = element_to_html(item, ns, note_eid=eid)
-                print(note_html)
+                note_html = element_to_html(item, ns, note_eid=eid, is_staff=is_staff)
                 notes.append(note_html)
 
+        duplicate_citations = set()
+        for citation in citation_list:
+            text = ''.join(citation.itertext()).strip()
+            href = citation.attrib.get('href',"#")
+            opinion = citation.attrib.get('opinion', '')
+            jurisdiction = citation.attrib.get('jurisdiction', '')
+            alt_cite = citation.attrib.get('alt-cite', '')
+            treatment = citation.attrib.get('treatment', '')
+            doc_id = citation.attrib.get('doc-id', '')
 
+            if text not in duplicate_citations:
+                duplicate_citations.add(text)
+                citations.append({
+                    "text":text,
+                    "href":href,
+                    "opinion":opinion,
+                    "jurisdiction":jurisdiction,
+                    "alt_cite":alt_cite,
+                    "treatment":treatment,
+                    "doc_id": doc_id
+                })
 
-
-
-        return gr_pairs, paragraphs, notes
-
+        return gr_pairs, paragraphs, notes, citations
     except ET.ParseError:
         return []
-def element_to_html(elem, ns, note_eid = None):
+
+
+def element_to_html(elem, ns, note_eid = None, is_staff=False):
     tag = elem.tag.split('}')[-1]
     content = elem.text or ''
 
     for child in elem:
-        content += element_to_html(child, ns, note_eid=note_eid)
+        content += element_to_html(child, ns, note_eid=note_eid, is_staff=is_staff)
         if child.tail:
             content += child.tail
 
@@ -155,7 +171,19 @@ def element_to_html(elem, ns, note_eid = None):
         return f'<a href="{href}" id="ref{href_without_hash}"  class="note-ref">{content}</a>'
     elif tag == 'ref':
         href = elem.attrib.get('href', '#')
-        return f'<a href="{href}" class="citation">{content}</a>'
+        opinion = elem.attrib.get('opinion', '')
+        jurisdiction = elem.attrib.get('jurisdiction', '')
+        alt_cite = elem.attrib.get('alt-cite', '')
+        treatment = elem.attrib.get('treatment', '')
+
+        # Build attributes string
+        attrs = f' href="{href}"'
+        if opinion: attrs += f' data-opinion="{opinion}"'
+        if jurisdiction: attrs += f' data-jurisdiction="{jurisdiction}"'
+        if alt_cite: attrs += f' data-alt-cite="{alt_cite}"'
+        if treatment: attrs += f' data-treatment="{treatment}"'
+
+        return f'<a class="{"staff-citation" if is_staff else "citation"}" {attrs} target="_blank" rel="noopener noreferrer">{content}</a>'
     elif tag == 'sup':
             if note_eid is not None:
                 return f'<sup><a id="{note_eid}" href="#ref{note_eid}">{content}</a></sup>'
@@ -179,14 +207,29 @@ def element_to_html(elem, ns, note_eid = None):
     else:
         return content
 
+
 def wrap_text_with_ref(elem, target_text, ns, href="dummy"):
-    for child in list(elem):
+    children = list(elem)  # snapshot since we modify it
+
+    for i, child in enumerate(children):
         wrap_text_with_ref(child, target_text, ns, href)
 
-    if elem.text and target_text in elem.text:
-        if elem.tag.endswith('ref'):
-            return  # already a ref, skip
+        # Handle child.tail
+        if child.tail and target_text in child.tail:
+            parts = child.tail.split(target_text, 1)
+            if len(parts) == 2:
+                before, after = parts
 
+                ref_elem = ET.Element('{redphil/resources/schema}ref')
+                ref_elem.set('href', href)
+                ref_elem.text = target_text
+                ref_elem.tail = after
+
+                child.tail = before
+                elem.insert(i + 1, ref_elem)
+
+    # Handle elem.text
+    if elem.text and target_text in elem.text:
         parts = elem.text.split(target_text, 1)
         if len(parts) == 2:
             before, after = parts
@@ -194,18 +237,37 @@ def wrap_text_with_ref(elem, target_text, ns, href="dummy"):
             ref_elem = ET.Element('{redphil/resources/schema}ref')
             ref_elem.set('href', href)
             ref_elem.text = target_text
-
-            # Insert the new structure
-            elem.text = before
-            elem.insert(0, ref_elem)
             ref_elem.tail = after
 
+            elem.text = before
+            elem.insert(0, ref_elem)
 
-def create_new_ref_to_xml(case, target_text):
+
+
+
+def create_new_ref_to_xml(xml_content, target_text):
     ns = {'phillaw': 'redphil/resources/schema'}
     try:
-        root = ET.fromstring(case.raw_xml)
+        root = ET.fromstring(xml_content)
         judgment = root.find('phillaw:judgment', ns)
 
+        if judgment is not None:
+            wrap_text_with_ref(judgment, target_text, ns)
+            # print_text_and_tail(judgment)
+            return ET.tostring(root, encoding='unicode')
+        else:
+            return None
     except ET.ParseError as e:
         return None
+
+
+def print_text_and_tail(elem, depth=0):
+    indent = "  " * depth
+    if elem.text and elem.text.strip():
+        print(f"{indent}.text: {repr(elem.text)}")
+
+    for child in elem:
+        print(f"{indent}<{child.tag}>")
+        print_text_and_tail(child, depth + 1)
+        if child.tail and child.tail.strip():
+            print(f"{indent}tail: {repr(child.tail)}")

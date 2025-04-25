@@ -6,31 +6,41 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.decorators import  api_view
 from django.http import HttpResponse, Http404
+from .utils import (
+    create_new_ref_to_xml
+)
 
 from xml.etree import ElementTree as ET
 
 class CaseDetail(APIView):
     def get(self, request, id):
         case = Case.objects.filter(id = id).first()
-        serializer = CaseDetailSerializer(case)
+        serializer = CaseDetailSerializer(case, context={"request":request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def post(self, request, id):
         data = request.data
         case_id = data.get('case_id')
-        target_text = data.get('text')
+        target_text = data.get('target_text')
+        opinion = data.get('opinion') or ''
+        jurisdiction = data.get('jurisdiction') or ''
+        alt_cite = data.get('alt_cite') or ''
+        treatment = data.get('treatment') or ''
 
         if not case_id or not target_text:
-             return Response({'error':'Missing required fields.', "detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+             return Response({'error':'Missing required fields.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if treatment and treatment.lower().strip() not in ['cited','criticized','discussed','overruled_by_law','overruled']:
+            return Response({'error':'Invalid opinion type'}, status=status.HTTP_400_BAD_REQUEST)
 
 
         case_to_link = Case.objects.filter(id = case_id).first()
         current_case = Case.objects.filter(id = id).first()
 
         if not case_to_link:
-            return Response({'error':'Case to link not found.', "detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'error':'Case to link not found.'}, status=status.HTTP_400_BAD_REQUEST)
         if not current_case:
-            return Response({'error':'Current case not found.', "detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'error':'Current case not found.'}, status=status.HTTP_400_BAD_REQUEST)
 
         updated = False
         try:
@@ -41,21 +51,38 @@ class CaseDetail(APIView):
                 ref_text = ''.join(ref.itertext()).strip()
                 if ref_text == target_text:
                     ref.set('href', f"/cases/{case_to_link.id}/")
-                    # ref.set('class', "internal-citation")
+                    ref.set('opinion', opinion.lower().strip())
+                    ref.set('doc-id', current_case.id)
+                    ref.set('jurisdiction', jurisdiction.lower().strip())
+                    ref.set('alt-cite', alt_cite.lower().strip())
+                    ref.set('treatment', treatment.lower().strip() if treatment else "cited")
+
+                    if treatment.lower() == 'cited':
+                        current_case.cited_count = current_case.cited_count + 1
+                    elif treatment.lower() == 'discussed':
+                        current_case.discussed_count = current_case.discussed_count + 1
+                    elif treatment.lower() == 'criticized':
+                        current_case.criticized_count = current_case.criticized_count + 1
+                    elif treatment.lower() == 'overruled_by_law':
+                        current_case.overruled_by_law_count = current_case.overruled_by_law_count + 1
+                    elif treatment.lower() == 'overruled':
+                        current_case.overruled_count = current_case.overruled_count + 1
+
                     updated_xml = ET.tostring(root, encoding='unicode')
                     current_case.raw_xml = updated_xml
                     current_case.save()
                     updated = True
             if not updated:
                 return Response({'error':'Target not found', "detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'message':'successful'},status=status.HTTP_201_CREATED)
         except ET.ParseError as e:
-             return Response({"error": "Invalid XML", "detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+             return Response({"error": "Invalid XML",}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as error:
             return Response({'error':'Internal server error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
+class CaseCitationsView(APIView):
+    def get(self, request, case_id):
+        pass
 
 class CaseMetadataView(APIView):
     def get(self, request):
@@ -86,5 +113,16 @@ def get_total_cases(request):
 #Create a new ref tag in xml to mark it as citation but empty href only
 @api_view(['POST'])
 def add_new_ref_citation(request, case_id):
+    case = Case.objects.filter(id = case_id).first()
+    target_text = request.data.get('target_text')
+    if not target_text:
+        return Response({'error':'Target text is required.'}, status=status.HTTP_400_BAD_REQUEST)
+    if case is None:
+        return Response({'error':'Case is not found'}, status=status.HTTP_400_BAD_REQUEST)
 
-    return Response(status=status.HTTP_204_NO_CONTENT)
+    xml_root =create_new_ref_to_xml(case.raw_xml, target_text)
+    if not xml_root:
+        return Response({'error':'Failed to add citation'}, status=status.HTTP_400_BAD_REQUEST)
+    case.raw_xml = xml_root
+    case.save()
+    return Response({'message':'Success'},status=status.HTTP_204_NO_CONTENT)

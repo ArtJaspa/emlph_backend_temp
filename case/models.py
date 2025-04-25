@@ -27,6 +27,18 @@ class Case(models.Model):
         blank=True
     )
     raw_xml = models.TextField(null=True, blank=True)
+        #   ('cited', 'CITED'),
+        #   ('discussed','DISCUSSED'),
+        #   ('criticized','CRITICIZED'),
+        #   ('overruled by law', 'OVERRULED BY LAW'),
+        #   ('overruled','OVERRULED')
+
+    #Case analysis
+    cited_count = models.IntegerField(default=0)
+    discussed_count = models.IntegerField(default=0)
+    criticized_count = models.IntegerField(default=0)
+    overruled_by_law_count = models.IntegerField(default=0)
+    overruled_count = models.IntegerField(default=0)
 
     CASE_STATUS_CHOICES = [
          ('live', 'LIVE'),
