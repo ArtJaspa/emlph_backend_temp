@@ -19,20 +19,16 @@ class Case(models.Model):
     full_text = models.TextField()
     ponente = models.CharField(max_length = 255)
     division = models.CharField(max_length = 255)
-    practice_area = models.ManyToManyField(PracticeArea, blank=True)
+    practice_areas = models.ManyToManyField(PracticeArea, blank=True)
+    motion = models.CharField(max_length=500, null=True, blank=True)
     preceding_case = models.OneToOneField(
         'self',
         on_delete=models.SET_NULL,
         null=True,
         blank=True
     )
+    relationship_to_preceding_case = models.TextField(null=True, blank=True)
     raw_xml = models.TextField(null=True, blank=True)
-        #   ('cited', 'CITED'),
-        #   ('discussed','DISCUSSED'),
-        #   ('criticized','CRITICIZED'),
-        #   ('overruled by law', 'OVERRULED BY LAW'),
-        #   ('overruled','OVERRULED')
-
     #Case analysis
     cited_count = models.IntegerField(default=0)
     discussed_count = models.IntegerField(default=0)
@@ -46,6 +42,8 @@ class Case(models.Model):
          ('processing','PROCESSING')
     ]
     status = models.CharField(max_length=50, choices=CASE_STATUS_CHOICES, default='raw')
+    matter_result = models.TextField(null=True, blank=True)
+
 
     def clean(self):
         super().clean()  # Call parent clean method

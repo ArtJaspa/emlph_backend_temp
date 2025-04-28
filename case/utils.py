@@ -86,34 +86,16 @@ def extract_case_data_from_xml(xml_content, is_staff = False):
 
         gr_pairs = []
         paragraphs = []
+        paragraphs_html = ''
         notes = []
         citations = []
-        current_number = None
 
         citation_list = content.findall('.//phillaw:ref',ns)
 
-        for child in content:
-            tag = child.tag.split('}')[-1]  # get tag name without namespace
-
-            if tag == 'court' or tag == 'caseNumber'  or tag == 'judge':
-                continue
-            elif tag == 'citation':
-                ref = child.find('.//phillaw:ref', ns)
-                if ref is not None:
-                    number = ''.join(ref.itertext()).strip()
-                    current_number = number
-
-            elif tag == 'caseTitle' and current_number:
-                title = ''.join(child.itertext()).replace('\n', ' ').strip()
-                gr_pairs.append({
-                    "number": current_number,
-                    "title": title
-                })
-                current_number = None
-            else:
-
-                html = element_to_html(child, ns, is_staff=is_staff)
-                paragraphs.append(html)
+        for idx, child in enumerate(content):
+            html = element_to_html(child, ns, is_staff=is_staff)
+            paragraphs.append({"html_content":html, "position":idx})
+            paragraphs_html += html
 
         for note in note_list:
             content = note.find('phillaw:content',ns)
@@ -147,7 +129,8 @@ def extract_case_data_from_xml(xml_content, is_staff = False):
                     "doc_id": doc_id
                 })
 
-        return gr_pairs, paragraphs, notes, citations
+
+        return gr_pairs, paragraphs, notes, citations, paragraphs_html
     except ET.ParseError:
         return []
 
@@ -161,7 +144,21 @@ def element_to_html(elem, ns, note_eid = None, is_staff=False):
         if child.tail:
             content += child.tail
 
-    if tag == 'p':
+    if tag == 'caseTitle':
+        return f"<h1 class='case-title'>{content}</h1>"
+    elif tag == 'caseNumber':
+        return f"<p class='phil-no'>{content}</p>"
+    elif tag == 'judge':
+        return f"<h3 class='judge'>{content}</h3>"
+    elif tag == 'court':
+        return f"<div class='court'><strong>{content}</strong></div>"
+    elif tag == 'citation':
+
+        has_date_tag = any(descendant.tag.split('}')[-1] == 'date' for descendant in elem.iter())
+        print(has_date_tag)
+        class_name = 'main-case-number' if has_date_tag else ''
+        return f"<div class='case-number {class_name}'><strong>{content}</strong></div>"
+    elif tag == 'p':
         return f"<p>{content}</p>"
     elif tag == 'heading':
         return f"<h2>{content}</h2>"
@@ -204,6 +201,28 @@ def element_to_html(elem, ns, note_eid = None, is_staff=False):
         return f"<td>{content}</td>"
     elif tag == 'th':
         return f"<th>{content}</th>"
+    elif tag == 'img':
+        # Handle img tag: you can capture attributes such as 'src', 'alt', 'width', 'height'
+        src = elem.attrib.get('src', '')
+        alt = elem.attrib.get('alt', '')
+        width = elem.attrib.get('width', '')
+        height = elem.attrib.get('height', '')
+
+        img_tag = f"<img src='{src}'"
+
+        # Add alt text if present
+        if alt:
+            img_tag += f" alt='{alt}'"
+
+        # Optionally add width and height if present
+        if width:
+            img_tag += f" width='{width}'"
+        if height:
+            img_tag += f" height='{height}'"
+
+        img_tag += " />"
+
+        return img_tag
     else:
         return content
 

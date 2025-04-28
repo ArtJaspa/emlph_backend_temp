@@ -2,7 +2,8 @@ from rest_framework.serializers import (
     ModelSerializer,
     CharField,
     IntegerField,
-    SerializerMethodField
+    SerializerMethodField,
+    StringRelatedField
 )
 
 from .models import Case
@@ -20,20 +21,23 @@ class CaseDetailSerializer(ModelSerializer):
     paragraphs = SerializerMethodField()
     notes = SerializerMethodField()
     citations = SerializerMethodField()
+    paragraphs_html = SerializerMethodField()
+    practice_areas = StringRelatedField(many=True)
     class Meta:
         model = Case
-        fields = ['id','primary_title','primary_docket','decision_date','ponente','division','title_numbers','notes','paragraphs','citations']
+        fields = ['id','primary_title','primary_docket','decision_date','ponente','division','title_numbers','notes','paragraphs','citations','paragraphs_html', 'practice_areas']
 
     def _extract_case_data(self, obj):
         user = self.context['request'].user
         if not hasattr(self,'_extracted_data'):
 
-            title_numbers, paragraphs, notes, citations =extract_case_data_from_xml(obj.raw_xml, user.is_staff)
+            title_numbers, paragraphs, notes, citations, paragraphs_html =extract_case_data_from_xml(obj.raw_xml, user.is_staff)
             self._extracted_data = {
                 'title_numbers':title_numbers,
                 'paragraphs': paragraphs,
                 'notes':notes,
-                'citations':citations
+                'citations':citations,
+                'paragraphs_html':paragraphs_html,
             }
 
         return self._extracted_data
@@ -44,6 +48,8 @@ class CaseDetailSerializer(ModelSerializer):
 
     def get_paragraphs (self, obj):
         return self._extract_case_data(obj)['paragraphs']
+    def get_paragraphs_html (self, obj):
+        return self._extract_case_data(obj)['paragraphs_html']
 
     def get_notes(self, obj):
         return self._extract_case_data(obj)['notes']

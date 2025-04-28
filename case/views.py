@@ -1,11 +1,15 @@
 from django.shortcuts import render
 from rest_framework.views import APIView
-from case.models import Case
+from case.models import (
+    Case,
+    PracticeArea
+)
 from .serializers import CaseDetailSerializer
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.decorators import  api_view
 from django.http import HttpResponse, Http404
+from django.shortcuts import get_object_or_404
 from .utils import (
     create_new_ref_to_xml
 )
@@ -26,6 +30,7 @@ class CaseDetail(APIView):
         jurisdiction = data.get('jurisdiction') or ''
         alt_cite = data.get('alt_cite') or ''
         treatment = data.get('treatment') or ''
+
 
         if not case_id or not target_text:
              return Response({'error':'Missing required fields.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -126,3 +131,26 @@ def add_new_ref_citation(request, case_id):
     case.raw_xml = xml_root
     case.save()
     return Response({'message':'Success'},status=status.HTTP_204_NO_CONTENT)
+
+@api_view(['POST'])
+def add_practice_area(request, case_id):
+    practice_areas = request.data.get('areas',[])
+
+    case_obj = get_object_or_404(Case, id = case_id)
+    case_obj.practice_areas.clear()
+    for area_name in practice_areas:
+        area, _ = PracticeArea.objects.get_or_create(name = area_name)
+        case_obj.practice_areas.add(area)
+    return Response({'message':'Practice areas added'}, status=status.HTTP_201_CREATED)
+
+@api_view(['DELETE'])
+def remove_practice_area(request, case_id):
+    practice_area = request.data.get('area')
+
+    if not practice_area:
+        return Response({'error': 'tags must be a list of strings'}, status=400)
+
+    case_obj = get_object_or_404(Case, id = case_id)
+    area, _ = PracticeArea.objects.get_or_create(name = practice_area)
+    case_obj.practice_areas.remove(area)
+    return Response({'message':'Practice areas removed'}, status=status.HTTP_201_CREATED)
