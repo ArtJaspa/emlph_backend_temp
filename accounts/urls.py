@@ -4,7 +4,8 @@ from .views import (
     CustomTokenRefreshView,
     CustomTokenVerifyView,
     CurrentUserView,
-    LogoutView
+    LogoutView,
+    UsersStatsView
 )
 
 
@@ -14,4 +15,5 @@ urlpatterns = [
     path('verify', CustomTokenVerifyView.as_view()),
     path('me', CurrentUserView.as_view()),
     path('logout', LogoutView.as_view()),
+    path('stats', UsersStatsView.as_view())
 ]

@@ -9,6 +9,7 @@ class User(AbstractUser):
         ('lawyer', "LAWYER"),
         ('bar candidate', "BAR CANDIDATE"),
     ]
+    
 
     email = models.EmailField(_("email address"), unique=True)
     occupation = models.CharField(max_length=100, choices=OCCUPATION_CHOICES, null=True, blank=True)

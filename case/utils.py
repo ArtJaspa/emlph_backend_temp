@@ -2,6 +2,7 @@
 from django.utils import timezone
 from xml.etree import ElementTree as ET
 from datetime import date
+from bs4 import BeautifulSoup
 from case.models import (
     Case,
 
@@ -68,7 +69,6 @@ def extract_case_from_xml(xml_content):
 
 
 def extract_case_data_from_xml(xml_content, is_staff = False):
-    print('isStaff', is_staff)
     ns = {'phillaw': 'redphil/resources/schema'}
     try:
         root = ET.fromstring(xml_content)
@@ -84,8 +84,7 @@ def extract_case_data_from_xml(xml_content, is_staff = False):
         if content is None:
             return []
 
-        gr_pairs = []
-        paragraphs = []
+
         paragraphs_html = ''
         notes = []
         citations = []
@@ -94,8 +93,14 @@ def extract_case_data_from_xml(xml_content, is_staff = False):
 
         for idx, child in enumerate(content):
             html = element_to_html(child, ns, is_staff=is_staff)
-            paragraphs.append({"html_content":html, "position":idx})
-            paragraphs_html += html
+
+            soup = BeautifulSoup(html, 'html.parser')
+            first_tag = soup.find(True)
+            if first_tag:
+                first_tag['data-content-idx'] = str(idx)
+
+            paragraphs_html += str(soup)
+
 
         for note in note_list:
             content = note.find('phillaw:content',ns)
@@ -130,7 +135,7 @@ def extract_case_data_from_xml(xml_content, is_staff = False):
                 })
 
 
-        return gr_pairs, paragraphs, notes, citations, paragraphs_html
+        return notes, citations, paragraphs_html
     except ET.ParseError:
         return []
 
@@ -155,7 +160,6 @@ def element_to_html(elem, ns, note_eid = None, is_staff=False):
     elif tag == 'citation':
 
         has_date_tag = any(descendant.tag.split('}')[-1] == 'date' for descendant in elem.iter())
-        print(has_date_tag)
         class_name = 'main-case-number' if has_date_tag else ''
         return f"<div class='case-number {class_name}'><strong>{content}</strong></div>"
     elif tag == 'p':
@@ -172,6 +176,10 @@ def element_to_html(elem, ns, note_eid = None, is_staff=False):
         jurisdiction = elem.attrib.get('jurisdiction', '')
         alt_cite = elem.attrib.get('alt-cite', '')
         treatment = elem.attrib.get('treatment', '')
+        ponente = elem.attrib.get('ponente', '')
+        title = elem.attrib.get('title', '')
+        decision_date = elem.attrib.get('decision_date', '')
+        gr_number = elem.attrib.get('gr_number', '')
 
         # Build attributes string
         attrs = f' href="{href}"'
@@ -179,6 +187,10 @@ def element_to_html(elem, ns, note_eid = None, is_staff=False):
         if jurisdiction: attrs += f' data-jurisdiction="{jurisdiction}"'
         if alt_cite: attrs += f' data-alt-cite="{alt_cite}"'
         if treatment: attrs += f' data-treatment="{treatment}"'
+        if title: attrs += f' data-title="{title}"'
+        if gr_number: attrs += f' data-gr-number="{gr_number}"'
+        if decision_date: attrs += f' data-decision-date="{decision_date}"'
+        if ponente: attrs += f' data-ponente="{ponente}"'
 
         return f'<a class="{"staff-citation" if is_staff else "citation"}" {attrs} target="_blank" rel="noopener noreferrer">{content}</a>'
     elif tag == 'sup':
@@ -202,7 +214,6 @@ def element_to_html(elem, ns, note_eid = None, is_staff=False):
     elif tag == 'th':
         return f"<th>{content}</th>"
     elif tag == 'img':
-        # Handle img tag: you can capture attributes such as 'src', 'alt', 'width', 'height'
         src = elem.attrib.get('src', '')
         alt = elem.attrib.get('alt', '')
         width = elem.attrib.get('width', '')
@@ -210,11 +221,9 @@ def element_to_html(elem, ns, note_eid = None, is_staff=False):
 
         img_tag = f"<img src='{src}'"
 
-        # Add alt text if present
         if alt:
             img_tag += f" alt='{alt}'"
 
-        # Optionally add width and height if present
         if width:
             img_tag += f" width='{width}'"
         if height:
@@ -228,7 +237,7 @@ def element_to_html(elem, ns, note_eid = None, is_staff=False):
 
 
 def wrap_text_with_ref(elem, target_text, ns, href="dummy"):
-    children = list(elem)  # snapshot since we modify it
+    children = list(elem)
 
     for i, child in enumerate(children):
         wrap_text_with_ref(child, target_text, ns, href)
@@ -252,17 +261,12 @@ def wrap_text_with_ref(elem, target_text, ns, href="dummy"):
         parts = elem.text.split(target_text, 1)
         if len(parts) == 2:
             before, after = parts
-
             ref_elem = ET.Element('{redphil/resources/schema}ref')
             ref_elem.set('href', href)
             ref_elem.text = target_text
             ref_elem.tail = after
-
             elem.text = before
             elem.insert(0, ref_elem)
-
-
-
 
 def create_new_ref_to_xml(xml_content, target_text):
     ns = {'phillaw': 'redphil/resources/schema'}
@@ -272,21 +276,9 @@ def create_new_ref_to_xml(xml_content, target_text):
 
         if judgment is not None:
             wrap_text_with_ref(judgment, target_text, ns)
-            # print_text_and_tail(judgment)
             return ET.tostring(root, encoding='unicode')
         else:
             return None
     except ET.ParseError as e:
         return None
 
-
-def print_text_and_tail(elem, depth=0):
-    indent = "  " * depth
-    if elem.text and elem.text.strip():
-        print(f"{indent}.text: {repr(elem.text)}")
-
-    for child in elem:
-        print(f"{indent}<{child.tag}>")
-        print_text_and_tail(child, depth + 1)
-        if child.tail and child.tail.strip():
-            print(f"{indent}tail: {repr(child.tail)}")

@@ -30,11 +30,11 @@ class Case(models.Model):
     relationship_to_preceding_case = models.TextField(null=True, blank=True)
     raw_xml = models.TextField(null=True, blank=True)
     #Case analysis
-    cited_count = models.IntegerField(default=0)
-    discussed_count = models.IntegerField(default=0)
-    criticized_count = models.IntegerField(default=0)
-    overruled_by_law_count = models.IntegerField(default=0)
-    overruled_count = models.IntegerField(default=0)
+    cited = models.IntegerField(default=0)
+    discussed = models.IntegerField(default=0)
+    criticized = models.IntegerField(default=0)
+    overruled_by_law = models.IntegerField(default=0)
+    overruled = models.IntegerField(default=0)
 
     CASE_STATUS_CHOICES = [
          ('live', 'LIVE'),

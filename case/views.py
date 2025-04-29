@@ -31,59 +31,82 @@ class CaseDetail(APIView):
         alt_cite = data.get('alt_cite') or ''
         treatment = data.get('treatment') or ''
 
-
         if not case_id or not target_text:
-             return Response({'error':'Missing required fields.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'error': 'Missing required fields.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if treatment and treatment.lower().strip() not in ['cited','criticized','discussed','overruled_by_law','overruled']:
-            return Response({'error':'Invalid opinion type'}, status=status.HTTP_400_BAD_REQUEST)
+        if treatment and treatment.lower().strip() not in ['cited', 'criticized', 'discussed', 'overruled_by_law', 'overruled']:
+            return Response({'error': 'Invalid opinion type.'}, status=status.HTTP_400_BAD_REQUEST)
 
-
-        case_to_link = Case.objects.filter(id = case_id).first()
-        current_case = Case.objects.filter(id = id).first()
+        case_to_link = Case.objects.filter(id=case_id).first()
+        current_case = Case.objects.filter(id=id).first()
 
         if not case_to_link:
-            return Response({'error':'Case to link not found.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'error': 'Case to link not found.'}, status=status.HTTP_400_BAD_REQUEST)
         if not current_case:
-            return Response({'error':'Current case not found.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'error': 'Current case not found.'}, status=status.HTTP_400_BAD_REQUEST)
 
         updated = False
         try:
             root = ET.fromstring(current_case.raw_xml)
             ns = {'phillaw': 'redphil/resources/schema'}
             refs = root.findall('.//phillaw:ref', ns)
+
             for ref in refs:
                 ref_text = ''.join(ref.itertext()).strip()
+                ref_past_doc_id = ref.attrib.get('doc-id')
+                ref_past_treatment = ref.attrib.get('treatment')
+
                 if ref_text == target_text:
                     ref.set('href', f"/cases/{case_to_link.id}/")
                     ref.set('opinion', opinion.lower().strip())
-                    ref.set('doc-id', current_case.id)
+                    ref.set('doc-id', str(case_to_link.id))
                     ref.set('jurisdiction', jurisdiction.lower().strip())
                     ref.set('alt-cite', alt_cite.lower().strip())
-                    ref.set('treatment', treatment.lower().strip() if treatment else "cited")
+                    ref.set('treatment', treatment.lower().strip())
+                                    # Decrease citation count from previous doc-id
+                    if ref_past_doc_id:
+                        past_cited_case = Case.objects.filter(id=ref_past_doc_id).first()
+                        if past_cited_case:
+                            if ref_past_treatment == 'cited':
+                                past_cited_case.cited = max(0, past_cited_case.cited - 1)
+                            elif ref_past_treatment == 'criticized':
+                                past_cited_case.criticized = max(0, past_cited_case.criticized - 1)
+                            elif ref_past_treatment == 'discussed':
+                                past_cited_case.discussed = max(0, past_cited_case.discussed - 1)
+                            elif ref_past_treatment == 'overruled_by_law':
+                                past_cited_case.overruled_by_law = max(0, past_cited_case.overruled_by_law - 1)
+                            elif ref_past_treatment == 'overruled':
+                                past_cited_case.overruled = max(0, past_cited_case.overruled - 1)
+                            past_cited_case.save()
 
-                    if treatment.lower() == 'cited':
-                        current_case.cited_count = current_case.cited_count + 1
-                    elif treatment.lower() == 'discussed':
-                        current_case.discussed_count = current_case.discussed_count + 1
-                    elif treatment.lower() == 'criticized':
-                        current_case.criticized_count = current_case.criticized_count + 1
-                    elif treatment.lower() == 'overruled_by_law':
-                        current_case.overruled_by_law_count = current_case.overruled_by_law_count + 1
-                    elif treatment.lower() == 'overruled':
-                        current_case.overruled_count = current_case.overruled_count + 1
+                    # Increase count in the new target case
+                    if treatment.lower().strip() == 'cited':
+                        case_to_link.cited += 1
+                    elif treatment.lower().strip() == 'criticized':
+                        case_to_link.criticized += 1
+                    elif treatment.lower().strip() == 'discussed':
+                        case_to_link.discussed += 1
+                    elif treatment.lower().strip() == 'overruled_by_law':
+                        case_to_link.overruled_by_law += 1
+                    elif treatment.lower().strip() == 'overruled':
+                        case_to_link.overruled += 1
+                    else:
+                        case_to_link.cited += 1
 
-                    updated_xml = ET.tostring(root, encoding='unicode')
-                    current_case.raw_xml = updated_xml
-                    current_case.save()
                     updated = True
-            if not updated:
-                return Response({'error':'Target not found', "detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-            return Response({'message':'successful'},status=status.HTTP_201_CREATED)
-        except ET.ParseError as e:
-             return Response({"error": "Invalid XML",}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as error:
-            return Response({'error':'Internal server error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+            if updated:
+                current_case.raw_xml = ET.tostring(root, encoding='unicode')
+                current_case.save()
+                case_to_link.save()
+                return Response({'message': 'Citation linked successfully.'})
+            else:
+                return Response({'error': 'Target text not found in references.'}, status=status.HTTP_404_NOT_FOUND)
+
+        except ET.ParseError:
+            return Response({'error': 'Failed to parse XML.'}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class CaseCitationsView(APIView):
     def get(self, request, case_id):
@@ -114,6 +137,75 @@ class CaseStatsView(APIView):
 def get_total_cases(request):
     total = Case.objects.count()
     return Response({"total":total}, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+def link_citation(request, current_case_id):
+    data = request.data
+    case_id = data.get('case_id')
+    target_text = data.get('target_text')
+
+    if not case_id or not target_text:
+        return Response({'error': 'Case ID and target text are required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    current_case = get_object_or_404(Case, id=current_case_id)
+    case_to_link = get_object_or_404(Case, id=case_id)
+
+    updated = False
+    try:
+        root = ET.fromstring(current_case.raw_xml)
+        ns = {'phillaw': 'redphil/resources/schema'}
+        refs = root.findall('.//phillaw:ref', ns)
+
+        for ref in refs:
+            ref_text = ''.join(ref.itertext()).strip()
+            ref_past_doc_id = ref.attrib.get('doc-id')
+            ref_past_treatment = ref.attrib.get('treatment')
+
+            # Adjust previous cited case's count
+            if ref_past_doc_id:
+                past_cited_case = Case.objects.filter(id=ref_past_doc_id).first()
+                if past_cited_case:
+                    if ref_past_treatment == 'cited':
+                        past_cited_case.cited = max(0, past_cited_case.cited - 1)
+                    elif ref_past_treatment == 'discussed':
+                        past_cited_case.discussed = max(0, past_cited_case.discussed - 1)
+                    elif ref_past_treatment == 'criticized':
+                        past_cited_case.criticized = max(0, past_cited_case.criticized - 1)
+                    elif ref_past_treatment == 'overruled_by_law':
+                        past_cited_case.overruled_by_law = max(0, past_cited_case.overruled_by_law - 1)
+                    elif ref_past_treatment == 'overruled':
+                        past_cited_case.overruled = max(0, past_cited_case.overruled - 1)
+                    past_cited_case.save()
+
+            if ref_text == target_text:
+                # Set new reference
+                ref.set('href', f"/cases/{case_to_link.id}/")
+                ref.set('doc-id', str(case_to_link.id))
+                ref.set('treatment', 'cited')  # or dynamically assign
+                ref.set('title', case_to_link.primary_title)
+                ref.set('gr_number', case_to_link.primary_docket)
+                ref.set('decision_date', str(case_to_link.decision_date))
+                ref.set('ponente', case_to_link.ponente)
+                updated = True
+
+                # Update citation counts
+                case_to_link.cited += 1
+                case_to_link.save()
+                break
+
+        if updated:
+            current_case.raw_xml = ET.tostring(root, encoding='unicode')
+            current_case.save()
+            return Response({'success': 'Citation linked successfully.'}, status=status.HTTP_200_OK)
+        else:
+            return Response({'error': 'Target text not found in references.'}, status=status.HTTP_404_NOT_FOUND)
+
+    except ET.ParseError:
+        return Response({'error': 'Invalid XML format.'}, status=status.HTTP_400_BAD_REQUEST)
+    except Exception as e:
+        return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 #Create a new ref tag in xml to mark it as citation but empty href only
 @api_view(['POST'])
