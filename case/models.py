@@ -2,7 +2,7 @@ from django.db import models
 from .helpers import generate_unique_case_id
 from django.core.exceptions import ValidationError
 from django.conf import settings
-
+import uuid
 
 class PracticeArea(models.Model):
     name = models.CharField(max_length=100)
@@ -14,6 +14,7 @@ class PracticeArea(models.Model):
 
 class Case(models.Model):
     id = models.CharField(primary_key=True, max_length=50, editable=False)
+    uuid = models.UUIDField(default=uuid.uuid4, editable=False, null=True)
     primary_title = models.TextField()
     primary_case_number = models.CharField(max_length=255)
     decision_date = models.DateField()

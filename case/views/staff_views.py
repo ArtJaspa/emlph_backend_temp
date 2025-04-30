@@ -7,7 +7,11 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.views import APIView
 from xml.etree import ElementTree as ET
 from case.models import (Case, PracticeArea)
-from case.serializers import (CaseSerializer,CaseDetailSerializer)
+from case.serializers import (CaseSerializer,CaseDetailSerializer, StaffCaseSerializer)
+from case.utils import (
+    linkify_case_citations,
+    create_new_ref_to_xml
+)
 
 
 class StaffCaseView(APIView):
@@ -15,17 +19,20 @@ class StaffCaseView(APIView):
     def get(self, request, case_id=None):
         if case_id:
             case_obj = get_object_or_404(Case, pk = case_id)
-            
+            linkify_case_citations(case_obj)
+            serializer = CaseDetailSerializer(case_obj)
+            return Response(serializer.data, status=status.HTTP_200_OK)
 
         my_cases = Case.objects.filter(assigned_to = request.user)
-        serializer = CaseSerializer(my_cases, many=True)
+        serializer = StaffCaseSerializer(my_cases, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 class PullCaseView(APIView):
     permission_classes = [IsStaffUser]
-    def post(self, request):
+    def get(self, request):
         random_case = Case.objects.filter(assigned_to = None).first()
         random_case.assigned_to = request.user
+        random_case.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

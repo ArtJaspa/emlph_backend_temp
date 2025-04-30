@@ -7,7 +7,7 @@ from .models import (
         )
 
 class CustomCaseAdmin(admin.ModelAdmin):
-    list_display = ('id', '__str__')
+    list_display = ('id', '__str__', 'assigned_to')
 
 # Register your models here.
 admin.site.register(Case, CustomCaseAdmin)

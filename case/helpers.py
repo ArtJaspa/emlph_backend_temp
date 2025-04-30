@@ -1,7 +1,7 @@
 import uuid
 import hashlib
 import re
-from xml.etree import ElementTree as ET
+from lxml import etree as ET
 from bs4 import BeautifulSoup
 
 def generate_unique_case_id(decision_date, case_number, case_exists_func):
@@ -35,15 +35,13 @@ def generate_unique_case_id(decision_date, case_number, case_exists_func):
     return unique_id
 
 
-def extract_citations_from_xml(xml_content):
+def extract_citations_from_xml(root):
     ns = {'phillaw': 'redphil/resources/schema'}
-    try:
-        root = ET.fromstring(xml_content)
-        judgment = root.find('phillaw:judgment', ns)
-        citations = judgment.findall('.//phillaw:ref',ns)
+    judgment = root.find('phillaw:judgment', ns)
+    if judgment is not None:
+        citations = judgment.findall('.//phillaw:ref', ns)
         return citations
-    except ET.ParseError as e:
-        return []
+    return []
 
 def convert_xml_to_html(elem, ns, note_eid = None):
     tag = elem.tag.split('}')[-1]
@@ -63,7 +61,6 @@ def convert_xml_to_html(elem, ns, note_eid = None):
     elif tag == 'court':
         return f"<div class='court'><strong>{content}</strong></div>"
     elif tag == 'citation':
-
         has_date_tag = any(descendant.tag.split('}')[-1] == 'date' for descendant in elem.iter())
         class_name = 'main-case-number' if has_date_tag else ''
         return f"<div class='case-number {class_name}'><strong>{content}</strong></div>"
@@ -76,6 +73,9 @@ def convert_xml_to_html(elem, ns, note_eid = None):
         href_without_hash = href.replace("#","")
         return f'<a href="{href}" id="ref{href_without_hash}"  class="note-ref">{content}</a>'
     elif tag == 'ref':
+        if is_within_citation(elem):
+            return content
+
         href = elem.attrib.get('href', '#')
         treatment = elem.attrib.get('treatment', '')
         ponente = elem.attrib.get('ponente', '')
@@ -92,6 +92,7 @@ def convert_xml_to_html(elem, ns, note_eid = None):
         if ponente: attrs += f' data-ponente="{ponente}"'
 
         return f'<a class="citation" {attrs} target="_blank" rel="noopener noreferrer">{content}</a>'
+
     elif tag == 'sup':
             if note_eid is not None:
                 return f'<sup><a id="{note_eid}" href="#ref{note_eid}">{content}</a></sup>'
@@ -179,3 +180,12 @@ def create_new_ref_to_xml(xml_content, target_text):
             return None
     except ET.ParseError as e:
         return None
+
+def is_within_citation(elem):
+    parent = elem.getparent()
+    if parent is not None and parent.tag.endswith('citation'):
+        return True
+    grandparent = parent.getparent() if parent is not None else None
+    if grandparent is not None and grandparent.tag.endswith('citation'):
+        return True
+    return False

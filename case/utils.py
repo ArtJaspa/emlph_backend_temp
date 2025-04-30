@@ -1,6 +1,6 @@
 
 from django.utils import timezone
-from xml.etree import ElementTree as ET
+from lxml import etree as ET
 from datetime import date
 from bs4 import BeautifulSoup
 from case.models import (
@@ -74,7 +74,6 @@ def migrate_case_from_xml(xml_content):
 
 
 def extract_case_data_from_xml(xml_content):
-    linkify_case_citations(xml_content)
     ns = {'phillaw': 'redphil/resources/schema'}
     try:
         root = ET.fromstring(xml_content)
@@ -123,12 +122,6 @@ def extract_case_data_from_xml(xml_content):
             treatment = citation.attrib.get('treatment', '')
             doc_id = citation.attrib.get('doc-id', '')
 
-            #Automatically link case citations to database cases
-            if href == 'dummy':
-                #get the gr number(text) of this case and find it in database
-
-                pass
-
             if text not in duplicate_citations:
                 duplicate_citations.add(text)
                 citations.append({
@@ -144,10 +137,31 @@ def extract_case_data_from_xml(xml_content):
         return []
 
 
-def linkify_case_citations(xml_content):
-    citations = extract_citations_from_xml(xml_content)
+def linkify_case_citations(case_obj):
+    xml_content = case_obj.raw_xml
+    try:
+        root = ET.fromstring(xml_content)
+    except ET.ParseError:
+        return
+
+    # Get citations from the root
+    citations = extract_citations_from_xml(root)
+
     for c in citations:
         text = ''.join(c.itertext()).strip()
-        case_found = Case.objects.filter(primary_case_number__icontains = text).first()
-        if case_found is not None:
-            c.set('href',f'cases/{case_found.pk}')
+        case_found = Case.objects.filter(primary_case_number__icontains=text).first()
+        if case_found:
+            c.set('href', f'{case_found.pk}')
+            c.set('doc-id', str(case_found.pk))
+            c.set('title', case_found.primary_title)
+            c.set('gr_number', case_found.primary_case_number)
+            c.set('ponente', case_found.ponente)
+            c.set('decision_date', str(case_found.decision_date))
+            c.set('treatment', 'cited')
+
+    # Serialize the modified XML back to string
+    updated_xml = ET.tostring(root, encoding='unicode')
+
+    # Save it back to the case
+    case_obj.raw_xml = updated_xml
+    case_obj.save()

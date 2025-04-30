@@ -15,6 +15,10 @@ class CaseSerializer(ModelSerializer):
     class Meta:
         model = Case
         fields = ['id','primary_title','primary_case_number','decision_date','ponente','division','headline', 'hit_count']
+class StaffCaseSerializer(ModelSerializer):
+    class Meta:
+        model = Case
+        fields = ['id','primary_title','primary_case_number','decision_date','ponente','division']
 
 class CaseDetailSerializer(ModelSerializer):
     citations = SerializerMethodField()
@@ -26,7 +30,6 @@ class CaseDetailSerializer(ModelSerializer):
         fields = ['id','primary_title','primary_case_number','decision_date','ponente','division','citations','paragraphs_html', 'practice_areas']
 
     def _extract_case_data(self, obj):
-        user = self.context['request'].user
         if not hasattr(self,'_extracted_data'):
 
             citations, paragraphs_html = extract_case_data_from_xml(obj.raw_xml)

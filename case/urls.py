@@ -5,16 +5,20 @@ from .views import (
     get_total_cases,
     add_new_ref_citation,
     add_practice_area,
-    remove_practice_area
+    remove_practice_area,
+    StaffCaseView,
+    PullCaseView
 )
+from highlight.views import HighlightsView
 
 urlpatterns = [
+    path('', StaffCaseView.as_view()),
+    path('pull', PullCaseView.as_view()),
     path('total', get_total_cases),
     path('stats', CaseStatsView.as_view()),
-    path('<str:id>', CaseDetail.as_view(), name='case-detail'),
+    path('<str:case_id>', StaffCaseView.as_view(), name='case-detail'),
     path('<str:case_id>/add-new-citation', add_new_ref_citation),
     path('<str:case_id>/add-practice-area', add_practice_area),
     path('<str:case_id>/remove-practice-area', remove_practice_area),
-
-
+    path('<str:case_id>/highlights', HighlightsView.as_view()),
 ]
