@@ -59,7 +59,7 @@ def convert_xml_to_html(elem, ns, note_eid = None):
     elif tag == 'judge':
         return f"<h3 class='judge'>{content}</h3>"
     elif tag == 'court':
-        return f"<div class='court'><strong>{content}</strong></div>"
+        return f"<div class='court' ><strong>{content}</strong></div>"
     elif tag == 'citation':
         has_date_tag = any(descendant.tag.split('}')[-1] == 'date' for descendant in elem.iter())
         class_name = 'main-case-number' if has_date_tag else ''
@@ -82,6 +82,7 @@ def convert_xml_to_html(elem, ns, note_eid = None):
         title = elem.attrib.get('title', '')
         decision_date = elem.attrib.get('decision_date', '')
         gr_number = elem.attrib.get('gr_number', '')
+        cite_type = elem.attrib.get('type','')
 
         # Build attributes string
         attrs = f' href="{href}"'
@@ -90,6 +91,7 @@ def convert_xml_to_html(elem, ns, note_eid = None):
         if gr_number: attrs += f' data-gr-number="{gr_number}"'
         if decision_date: attrs += f' data-decision-date="{decision_date}"'
         if ponente: attrs += f' data-ponente="{ponente}"'
+        if cite_type: attrs += f' data-citation-type="{cite_type}"'
 
         return f'<a class="citation" {attrs} target="_blank" rel="noopener noreferrer">{content}</a>'
 

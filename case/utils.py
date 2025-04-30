@@ -2,6 +2,7 @@
 from django.utils import timezone
 from lxml import etree as ET
 from datetime import date
+import re
 from bs4 import BeautifulSoup
 from case.models import (
     Case,
@@ -113,7 +114,7 @@ def extract_case_data_from_xml(xml_content):
                 for s in sup:
                     s.attrib['data-eid'] = eid
                 note_html = convert_xml_to_html(item, ns, note_eid=eid)
-                paragraphs_html += note_html
+                paragraphs_html += str(note_html)
 
         duplicate_citations = set()
         for citation in citation_list:
@@ -121,6 +122,7 @@ def extract_case_data_from_xml(xml_content):
             href = citation.attrib.get('href','dummy')
             treatment = citation.attrib.get('treatment', '')
             doc_id = citation.attrib.get('doc-id', '')
+            citation_type = citation.attrib.get('type', '')
 
             if text not in duplicate_citations:
                 duplicate_citations.add(text)
@@ -128,7 +130,8 @@ def extract_case_data_from_xml(xml_content):
                     "text":text,
                     "href":href,
                     "treatment":treatment,
-                    "doc_id": doc_id
+                    "doc_id": doc_id,
+                    "type":citation_type
                 })
 
 
@@ -158,6 +161,7 @@ def linkify_case_citations(case_obj):
             c.set('ponente', case_found.ponente)
             c.set('decision_date', str(case_found.decision_date))
             c.set('treatment', 'cited')
+        c.set('type', determine_citation_type(text))
 
     # Serialize the modified XML back to string
     updated_xml = ET.tostring(root, encoding='unicode')
@@ -165,3 +169,41 @@ def linkify_case_citations(case_obj):
     # Save it back to the case
     case_obj.raw_xml = updated_xml
     case_obj.save()
+
+def determine_citation_type(text):
+    text = re.sub(r'\[[^\]]*\]', '', text).replace(',', '').strip().lower() #c Remove [6], [RA], etc., and extra commas
+
+    # STATUTES
+    statute_patterns = [
+        r'\b(republic act|ra)\s*(no\.?\s*)?\d+',     # RA 3019 or Republic Act No. 3019
+        r'\b(article)\s*\d+',                         # Article 171
+        r'\brpc\b',                                   # Revised Penal Code
+        r'\b(administrative order|ao)\s*\d+',         # AO 239
+        r'\bsection\s*\d+',                           # Section 3(e)
+    ]
+
+    # RULES
+    rule_patterns = [
+        r'\brule\s*\d+',                              # Rule 65
+        r'rules of court'
+    ]
+
+    # CASES
+    case_patterns = [
+        r'\b(g\.r\.|gr)\s*no\.?\s*\d+',               # G.R. No. 253531
+        r'\b(a\.c\.|b\.m\.|udk|adm|case)\s*no\.?\s*\d+'  # A.C. No., B.M. No.
+    ]
+
+    for pattern in case_patterns:
+        if re.search(pattern, text):
+            return 'case'
+
+    for pattern in statute_patterns:
+        if re.search(pattern, text):
+            return 'statute'
+
+    for pattern in rule_patterns:
+        if re.search(pattern, text):
+            return 'rule'
+
+    return 'none'
