@@ -1,6 +1,7 @@
 from django.db import models
 from .helpers import generate_unique_case_id
 from django.core.exceptions import ValidationError
+from django.conf import settings
 
 
 class PracticeArea(models.Model):
@@ -14,7 +15,7 @@ class PracticeArea(models.Model):
 class Case(models.Model):
     id = models.CharField(primary_key=True, max_length=50, editable=False)
     primary_title = models.TextField()
-    primary_docket = models.CharField(max_length=255)
+    primary_case_number = models.CharField(max_length=255)
     decision_date = models.DateField()
     full_text = models.TextField()
     ponente = models.CharField(max_length = 255)
@@ -39,25 +40,28 @@ class Case(models.Model):
     CASE_STATUS_CHOICES = [
          ('live', 'LIVE'),
          ('raw','RAW'),
-         ('processing','PROCESSING')
+         ('processing','PROCESSING'),
+         ('onhold', 'ONHOLD')
     ]
     status = models.CharField(max_length=50, choices=CASE_STATUS_CHOICES, default='raw')
     matter_result = models.TextField(null=True, blank=True)
+
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
 
 
     def clean(self):
         super().clean()  # Call parent clean method
         # Check if the combination of primary_number and decision_date already exists
-        if Case.objects.filter(primary_docket=self.primary_docket, decision_date=self.decision_date).exclude(id=self.id).exists():
+        if Case.objects.filter(primary_case_number=self.primary_case_number, decision_date=self.decision_date).exclude(id=self.id).exists():
             raise ValidationError(
-                {'primary_number': f"A case with the GR Number {self.primary_docket} and Decision Date {self.decision_date} already exists."}
+                {'primary_number': f"A case with the GR Number {self.primary_case_number} and Decision Date {self.decision_date} already exists."}
             )
 
     class Meta:
-        unique_together = ('primary_docket', 'decision_date')
+        unique_together = ('primary_case_number', 'decision_date')
 
     def __str__(self):
-        return f'{self.primary_docket} |  {self.decision_date}'
+        return f'{self.primary_case_number} |  {self.decision_date}'
 
 
 class Citation(models.Model):

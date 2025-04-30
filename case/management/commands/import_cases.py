@@ -25,7 +25,7 @@
 
 import os
 from django.core.management.base import BaseCommand
-from case.utils import extract_case_from_xml  # adjust if needed
+from case.utils import migrate_case_from_xml  # adjust if needed
 
 class Command(BaseCommand):
     help = 'Import all XML case files from a directory'
@@ -51,7 +51,7 @@ class Command(BaseCommand):
             try:
                 with open(file_path, 'r', encoding='utf-8') as f:
                     xml_content = f.read()
-                    case = extract_case_from_xml(xml_content)
+                    case = migrate_case_from_xml(xml_content)
                     case.save()
                     self.stdout.write(self.style.SUCCESS(f"✅ Imported '{file_name}' as case: {case.primary_title}"))
             except Exception as e:

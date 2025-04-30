@@ -14,25 +14,23 @@ class CaseSerializer(ModelSerializer):
     hit_count = IntegerField()
     class Meta:
         model = Case
-        fields = ['id','primary_title','primary_docket','decision_date','ponente','division','headline', 'hit_count']
+        fields = ['id','primary_title','primary_case_number','decision_date','ponente','division','headline', 'hit_count']
 
 class CaseDetailSerializer(ModelSerializer):
-    notes = SerializerMethodField()
     citations = SerializerMethodField()
     paragraphs_html = SerializerMethodField()
     practice_areas = StringRelatedField(many=True)
 
     class Meta:
         model = Case
-        fields = ['id','primary_title','primary_docket','decision_date','ponente','division','notes','citations','paragraphs_html', 'practice_areas']
+        fields = ['id','primary_title','primary_case_number','decision_date','ponente','division','citations','paragraphs_html', 'practice_areas']
 
     def _extract_case_data(self, obj):
         user = self.context['request'].user
         if not hasattr(self,'_extracted_data'):
 
-            notes, citations, paragraphs_html =extract_case_data_from_xml(obj.raw_xml, user.is_staff)
+            citations, paragraphs_html = extract_case_data_from_xml(obj.raw_xml)
             self._extracted_data = {
-                'notes':notes,
                 'citations':citations,
                 'paragraphs_html':paragraphs_html,
             }
@@ -42,21 +40,16 @@ class CaseDetailSerializer(ModelSerializer):
     def get_paragraphs_html (self, obj):
         return self._extract_case_data(obj)['paragraphs_html']
 
-    def get_notes(self, obj):
-        return self._extract_case_data(obj)['notes']
-
     def get_citations(self,obj):
         citations =  self._extract_case_data(obj)['citations']
         #filter out the case main gr number from citations
-        return [citation for citation in citations if citation["text"] != obj.primary_docket]
+        return [citation for citation in citations if citation["text"] != obj.primary_case_number]
 
 class CaseCitationsSerializer(ModelSerializer):
     citations = SerializerMethodField()
     class Meta:
         model = Case
         fields = ['id']
-
-
 
 class CreateCitationSerializer(ModelSerializer):
     pass
