@@ -81,3 +81,4 @@ class SearchView(APIView):
         serializer = CaseSerializer(paginated_cases, many=True)
 
         return paginator.get_paginated_response(serializer.data)
+

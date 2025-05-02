@@ -16,10 +16,11 @@ class HighlightsView(APIView):
         highlights = Highlight.objects.filter(user = request.user, case = case_obj)
         serializer = HighlightSerializer(highlights, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
-    
-    def post(self, request):
+
+    def post(self, request, case_id):
+        case = get_object_or_404(Case, pk = case_id)
         serializer = HighlightSerializer(data = request.data)
         if serializer.is_valid():
-            serializer.save()
+            serializer.save(user = request.user, case = case)
             return Response(status=status.HTTP_201_CREATED, data = serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

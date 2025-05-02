@@ -3,6 +3,7 @@ from .helpers import generate_unique_case_id
 from django.core.exceptions import ValidationError
 from django.conf import settings
 import uuid
+from django.utils.text import slugify
 
 class PracticeArea(models.Model):
     name = models.CharField(max_length=100)
@@ -15,6 +16,7 @@ class PracticeArea(models.Model):
 class Case(models.Model):
     id = models.CharField(primary_key=True, max_length=50, editable=False)
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, null=True)
+    slug = models.CharField(max_length=255, null=True, blank=True)
     primary_title = models.TextField()
     primary_case_number = models.CharField(max_length=255)
     decision_date = models.DateField()
@@ -49,7 +51,13 @@ class Case(models.Model):
 
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
 
-
+    def save(self, *args, **kwargs):
+        if not self.slug and self.primary_case_number and self.decision_date:
+            date_str = self.decision_date.strftime('%Y-%m-%d')
+            base_slug = f"{self.primary_case_number}-{date_str}"
+            self.slug = slugify(base_slug)
+        super().save(*args, **kwargs)
+        
     def clean(self):
         super().clean()  # Call parent clean method
         # Check if the combination of primary_number and decision_date already exists

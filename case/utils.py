@@ -171,7 +171,7 @@ def linkify_case_citations(case_obj):
     case_obj.save()
 
 def determine_citation_type(text):
-    text = re.sub(r'\[[^\]]*\]', '', text).replace(',', '').strip().lower() #c Remove [6], [RA], etc., and extra commas
+    text = re.sub(r'\[[^\]]*\]', '', text).replace(',', '').strip().lower() 
 
     # STATUTES
     statute_patterns = [

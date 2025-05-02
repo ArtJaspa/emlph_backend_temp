@@ -15,3 +15,6 @@ class PrecedingCasesView(APIView):
         preceding_cases = Case.objects.filter(primary_case_number = case_obj.primary_case_number).exclude(pk = case_obj.pk).order_by('-decision_date')
         serializer = CaseSerializer(preceding_cases, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+class CaseDetailView(APIView):
+    pass
