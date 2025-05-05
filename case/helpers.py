@@ -2,7 +2,9 @@ import uuid
 import hashlib
 import re
 from lxml import etree as ET
-from bs4 import BeautifulSoup
+import uuid
+
+
 
 def generate_unique_case_id(decision_date, case_number, case_exists_func):
     """
@@ -33,15 +35,6 @@ def generate_unique_case_id(decision_date, case_number, case_exists_func):
         unique_id = f"{prefix}{year_suffix}{uuid.uuid4().hex[:8].upper()}"
 
     return unique_id
-
-
-def extract_citations_from_xml(root):
-    ns = {'phillaw': 'redphil/resources/schema'}
-    judgment = root.find('phillaw:judgment', ns)
-    if judgment is not None:
-        citations = judgment.findall('.//phillaw:ref', ns)
-        return citations
-    return []
 
 def convert_xml_to_html(elem, ns, note_eid = None):
     tag = elem.tag.split('}')[-1]

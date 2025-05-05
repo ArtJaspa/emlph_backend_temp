@@ -28,7 +28,8 @@ urlpatterns = [
     path('auth/', include('djoser.urls.jwt')),
     path('auth/', include('djoser.urls')),
     path('search', include('search.urls')),
-    path('cases/', include('case.urls'))
+    path('cases/', include('case.urls')),
+    path('highlights/', include('highlight.urls')),
 ]
     )),
       path('docs/', schema_view.with_ui('swagger', cache_timeout=0), name='swagger-ui'),

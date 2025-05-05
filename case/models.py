@@ -16,13 +16,13 @@ class PracticeArea(models.Model):
 class Case(models.Model):
     id = models.CharField(primary_key=True, max_length=50, editable=False)
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, null=True)
-    slug = models.CharField(max_length=255, null=True, blank=True)
+    slug = models.CharField(max_length=255, null=True, blank=True,  unique=True)
     primary_title = models.TextField()
     primary_case_number = models.CharField(max_length=255)
     decision_date = models.DateField()
     full_text = models.TextField()
-    ponente = models.CharField(max_length = 255)
-    division = models.CharField(max_length = 255)
+    ponente = models.CharField(max_length = 255, null=True, blank=True)
+    division = models.CharField(max_length = 255,null=True, blank=True)
     practice_areas = models.ManyToManyField(PracticeArea, blank=True)
     motion = models.CharField(max_length=500, null=True, blank=True)
     preceding_case = models.OneToOneField(
@@ -53,11 +53,11 @@ class Case(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.slug and self.primary_case_number and self.decision_date:
-            date_str = self.decision_date.strftime('%Y-%m-%d')
-            base_slug = f"{self.primary_case_number}-{date_str}"
+            date_str = self.decision_date.strftime('%B-%d-%Y')
+            base_slug = f"{self.primary_case_number}-{date_str}".lower().replace(',', '')
             self.slug = slugify(base_slug)
         super().save(*args, **kwargs)
-        
+
     def clean(self):
         super().clean()  # Call parent clean method
         # Check if the combination of primary_number and decision_date already exists

@@ -9,7 +9,7 @@ from django.db.models.expressions import RawSQL
 
 
 from case.models import Case
-from case.serializers import CaseSerializer
+from case.serializers import CaseMetadataSerializer
 from case.pagination import CasePagination
 
 
@@ -78,7 +78,6 @@ class SearchView(APIView):
 
         paginator = self.pagination_class()
         paginated_cases = paginator.paginate_queryset(cases_results, request)
-        serializer = CaseSerializer(paginated_cases, many=True)
+        serializer = CaseMetadataSerializer(paginated_cases, many=True) 
 
         return paginator.get_paginated_response(serializer.data)
-
