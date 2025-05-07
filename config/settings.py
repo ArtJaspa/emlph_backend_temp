@@ -175,3 +175,8 @@ AUTH_COOKIE_SECURE = False #change in production
 AUTH_COOKIE_HTTP_ONLY = True
 AUTH_COOKIE_PATH = '/'
 AUTH_COOKIE_SAMESITE = 'strict'
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+BACKEND_HOST = 'http://10.160.150.167:8000'

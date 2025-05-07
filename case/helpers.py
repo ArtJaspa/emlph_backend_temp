@@ -3,6 +3,8 @@ import hashlib
 import re
 from lxml import etree as ET
 import uuid
+from urllib.parse import urljoin
+from django.conf import settings
 
 
 
@@ -109,7 +111,9 @@ def convert_xml_to_html(elem, ns, note_eid = None):
     elif tag == 'th':
         return f"<th>{content}</th>"
     elif tag == 'img':
-        src = elem.attrib.get('src', '')
+        media_base_url = urljoin(settings.BACKEND_HOST, settings.MEDIA_URL)
+        # src = elem.attrib.get('src', '')
+        src = urljoin(media_base_url, 'images/supreme_court_elib.png')
         alt = elem.attrib.get('alt', '')
         width = elem.attrib.get('width', '')
         height = elem.attrib.get('height', '')

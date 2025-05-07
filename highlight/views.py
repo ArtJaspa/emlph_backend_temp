@@ -1,6 +1,6 @@
 from django.shortcuts import render
 from .models import Highlight
-
+import time
 from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.response import Response
@@ -14,7 +14,7 @@ from rest_framework.decorators import api_view
 class HighlightsView(APIView):
     def get(self, request, case_id):
         case_obj =get_object_or_404(Case, pk = case_id)
-        highlights = Highlight.objects.filter(user = request.user, case = case_obj)
+        highlights = Highlight.objects.filter(user = request.user, case = case_obj).order_by('id')
         serializer = HighlightSerializer(highlights, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 

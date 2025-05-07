@@ -9,7 +9,12 @@ from .views import (
     PrecedingCasesView,
     CaseView,
     CaseMetadataView,
-    CaseCitationsView
+    CaseCitationsView,
+    CaseSummaryView,
+    update_fallo,
+    update_opinion,
+    update_motion,
+    get_ponentes
 
 )
 from highlight.views import HighlightsView
@@ -17,9 +22,12 @@ from highlight.views import HighlightsView
 urlpatterns = [
     path('', CaseView.as_view()),
     path('pull', PullCaseView.as_view()),
+    path('ponentes', get_ponentes),
+
     path('total', get_total_cases),
     path('stats', CaseStatsView.as_view()),
     path('<str:slug_or_id>', CaseView.as_view(), name='case-detail'),
+    path('<str:case_id>/summary', CaseSummaryView.as_view(), name='case-summary'),
     path('<str:slug_or_id>/metadata', CaseMetadataView.as_view(), name='case-metadata'),
     path('<str:slug_or_id>/citations', CaseCitationsView.as_view(), name='case-citations'),
     path('<str:case_id>/preceding_cases', PrecedingCasesView.as_view()),
@@ -27,4 +35,9 @@ urlpatterns = [
     path('<str:case_id>/add-practice-area', add_practice_area),
     path('<str:case_id>/remove-practice-area', remove_practice_area),
     path('<str:case_id>/highlights', HighlightsView.as_view()),
+    path('<str:case_id>/update-fallo', update_fallo),
+    path('<str:case_id>/update-opinion', update_opinion),
+    path('<str:case_id>/update-pending-incident', update_motion),
+
+
 ]

@@ -25,6 +25,8 @@ class Case(models.Model):
     division = models.CharField(max_length = 255,null=True, blank=True)
     practice_areas = models.ManyToManyField(PracticeArea, blank=True)
     motion = models.CharField(max_length=500, null=True, blank=True)
+    opinion = models.CharField(max_length=100, null=True, blank=True)
+    summary = models.TextField(null=True, blank=True)
     preceding_case = models.OneToOneField(
         'self',
         on_delete=models.SET_NULL,
@@ -47,7 +49,7 @@ class Case(models.Model):
          ('onhold', 'ONHOLD')
     ]
     status = models.CharField(max_length=50, choices=CASE_STATUS_CHOICES, default='raw')
-    matter_result = models.TextField(null=True, blank=True)
+    fallo = models.TextField(null=True, blank=True)
 
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
 
@@ -82,9 +84,16 @@ class Citation(models.Model):
           ('overruled by law', 'OVERRULED BY LAW'),
           ('overruled','OVERRULED')
      ]
+     CITE_TYPE_CHOICES = [
+         ('statute','STATUTE'),
+         ('rule','RULE'),
+         ('case','CASE'),
+     ]
+     cite_type = models.CharField(max_length=50, choices=CITE_TYPE_CHOICES, null=True, blank=True)
      case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name='citations')
-     selected_text = models.TextField()
-     external_link =  models.CharField(max_length=255, null=True, blank=True)
-     jurisdiction = models.CharField(max_length=255, null=True, blank=True)
-     pattern = models.CharField(max_length=255, blank=True, null=True)
+     text = models.TextField()
      treatment = models.CharField(max_length=50, choices=TREATMENT_CHOICES)
+
+
+class RecentlyOpenedCase(models.Model):
+    pass

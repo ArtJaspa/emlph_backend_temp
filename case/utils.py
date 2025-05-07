@@ -35,100 +35,81 @@ def extract_html_content_from_xml(xml_content):
     try:
         root = ET.fromstring(xml_content)
         judgment = root.find('phillaw:judgment', ns)
-        judgment_body = judgment.find('phillaw:judgmentBody', ns)
-        decision = judgment_body.find('phillaw:decision', ns)
-        level = decision.find('phillaw:level', ns)
-        content = level.find('phillaw:content', ns)
-        meta = judgment.find('phillaw:meta', ns)
-        notes_xml = meta.find('phillaw:notes', ns)
-        note_list = notes_xml.findall('phillaw:note', ns)
-        if content is None:
-            return [], ''
+        if judgment is None:
+            return ''
         paragraphs_html = ''
-        # Process content and generate HTML
-        for idx, child in enumerate(content):
-            html = convert_xml_to_html(child, ns)
-            soup = BeautifulSoup(html, 'html.parser')
-            first_tag = soup.find(True)
-            if first_tag:
-                first_tag['data-content-idx'] = str(idx)
-            paragraphs_html += str(soup)
 
-        for note in note_list:
-            content = note.find('phillaw:content', ns)
-            eid = note.attrib.get('eId')
-            for item in content:
-                for s in item.findall('.//phillaw:sup', ns):
-                    s.attrib['data-eid'] = eid
-                note_html = convert_xml_to_html(item, ns, note_eid=eid)
-                paragraphs_html += str(note_html)
+        # Process content and generate HTML
+        for child in judgment:
+            html = convert_xml_to_html(child, ns)
+            paragraphs_html += html
 
         return paragraphs_html
     except ET.ParseError as e:
         print('PARSE ERROR', e)
-        return [], ''
+        return ''
 
 
-def extract_case_data_from_xml(xml_content):
-    ns = {'phillaw': 'redphil/resources/schema'}
-    try:
-        root = ET.fromstring(xml_content)
-        judgment = root.find('phillaw:judgment', ns)
-        judgment_body = judgment.find('phillaw:judgmentBody', ns)
-        decision = judgment_body.find('phillaw:decision', ns)
-        level = decision.find('phillaw:level', ns)
-        content = level.find('phillaw:content', ns)
-        meta = judgment.find('phillaw:meta', ns)
-        notes_xml = meta.find('phillaw:notes', ns)
-        note_list = notes_xml.findall('phillaw:note', ns)
+# def extract_case_data_from_xml(xml_content):
+#     ns = {'phillaw': 'redphil/resources/schema'}
+#     try:
+#         root = ET.fromstring(xml_content)
+#         judgment = root.find('phillaw:judgment', ns)
+#         judgment_body = judgment.find('phillaw:judgmentBody', ns)
+#         decision = judgment_body.find('phillaw:decision', ns)
+#         level = decision.find('phillaw:level', ns)
+#         content = level.find('phillaw:content', ns)
+#         meta = judgment.find('phillaw:meta', ns)
+#         notes_xml = meta.find('phillaw:notes', ns)
+#         note_list = notes_xml.findall('phillaw:note', ns)
 
-        if content is None:
-            return [], ''
+#         if content is None:
+#             return [], ''
 
-        paragraphs_html = ''
-        citations = []
+#         paragraphs_html = ''
+#         citations = []
 
-        citation_list = content.findall('.//phillaw:ref', ns)
+#         citation_list = content.findall('.//phillaw:ref', ns)
 
-        # Process content and generate HTML
-        for idx, child in enumerate(content):
-            html = convert_xml_to_html(child, ns)
-            soup = BeautifulSoup(html, 'html.parser')
-            first_tag = soup.find(True)
-            if first_tag:
-                first_tag['data-content-idx'] = str(idx)
-            paragraphs_html += str(soup)
+#         # Process content and generate HTML
+#         for idx, child in enumerate(content):
+#             html = convert_xml_to_html(child, ns)
+#             soup = BeautifulSoup(html, 'html.parser')
+#             first_tag = soup.find(True)
+#             if first_tag:
+#                 first_tag['data-content-idx'] = str(idx)
+#             paragraphs_html += str(soup)
 
-        for note in note_list:
-            content = note.find('phillaw:content', ns)
-            eid = note.attrib.get('eId')
-            for item in content:
-                for s in item.findall('.//phillaw:sup', ns):
-                    s.attrib['data-eid'] = eid
-                note_html = convert_xml_to_html(item, ns, note_eid=eid)
-                paragraphs_html += str(note_html)
+#         for note in note_list:
+#             content = note.find('phillaw:content', ns)
+#             eid = note.attrib.get('eId')
+#             for item in content:
+#                 for s in item.findall('.//phillaw:sup', ns):
+#                     s.attrib['data-eid'] = eid
+#                 note_html = convert_xml_to_html(item, ns, note_eid=eid)
+#                 paragraphs_html += str(note_html)
 
-        # Process citations
-        duplicate_citations = set()
-        for citation in citation_list:
-            text = ''.join(citation.itertext()).strip()
-            citation_data = {
-                "text": text,
-                "href": citation.attrib.get('href', 'dummy'),
-                "treatment": citation.attrib.get('treatment', ''),
-                "doc_id": citation.attrib.get('doc-id', ''),
-                "type": citation.attrib.get('type', '')
-            }
+#         # Process citations
+#         duplicate_citations = set()
+#         for citation in citation_list:
+#             text = ''.join(citation.itertext()).strip()
+#             citation_data = {
+#                 "text": text,
+#                 "href": citation.attrib.get('href', 'dummy'),
+#                 "treatment": citation.attrib.get('treatment', ''),
+#                 "doc_id": citation.attrib.get('doc-id', ''),
+#                 "type": citation.attrib.get('type', '')
+#             }
 
-            if text not in duplicate_citations:
-                duplicate_citations.add(text)
-                citations.append(citation_data)
+#             if text not in duplicate_citations:
+#                 duplicate_citations.add(text)
+#                 citations.append(citation_data)
 
-        return citations, paragraphs_html
+#         return citations, paragraphs_html
 
-    except ET.ParseError as e:
-        print('PARSE ERROR', e)
-        return [], ''
+#     except ET.ParseError as e:
+#         print('PARSE ERROR', e)
+#         return [], ''
 
 
 def linkify_case_citations(xml_content):

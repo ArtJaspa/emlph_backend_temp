@@ -65,6 +65,14 @@ def migrate_case_from_xml(xml_content):
 
     judgment = root.find('phillaw:judgment', ns)
     judgment_body = judgment.find('phillaw:judgmentBody', ns)
+    meta = judgment.find('phillaw:meta', ns)
+
+    # Reverse the order: move judgmentBody before meta
+    if judgment_body is not None and meta is not None:
+        judgment.remove(judgment_body)
+        judgment.remove(meta)
+        judgment.insert(0, judgment_body)
+        judgment.insert(1, meta)
 
     decision = judgment_body.find('phillaw:decision', ns)
     level = decision.find('phillaw:level', ns)
@@ -116,7 +124,7 @@ def migrate_case_from_xml(xml_content):
         full_text=case_data['full_text'],
         ponente=case_data['ponente'],
         division=case_data['division'],
-        raw_xml = xml_content
+        raw_xml = ET.tostring(root, encoding='unicode')
     )
 
     new_case.save()

@@ -55,6 +55,7 @@ class CaseCitationsView(APIView):
         serializer = CaseCitationsSerializer(case_obj)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
 class PullCaseView(APIView):
     permission_classes = [IsStaffUser]
     def get(self, request):
@@ -62,6 +63,7 @@ class PullCaseView(APIView):
         random_case.assigned_to = request.user
         random_case.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 
 class CaseStatsView(APIView):
@@ -81,10 +83,30 @@ class CaseStatsView(APIView):
 
         return Response(stats, status=status.HTTP_200_OK)
 
+class CaseSummaryView(APIView):
+    def get(self, request, case_id):
+        case_obj = get_object_or_404(Case, pk = case_id)
+        return Response({"summary": case_obj.summary}, status=status.HTTP_200_OK)
+
+    def post(self, request, case_id):
+        summary = request.data.get('summary','')
+        if not summary:
+            return Response({'error':'summary is required'}, status=status.HTTP_400_BAD_REQUEST)
+        case_obj = get_object_or_404(Case, pk = case_id)
+        case_obj.summary = summary
+        case_obj.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 @api_view(['GET'])
 def get_total_cases(request):
     total = Case.objects.count()
     return Response({"total":total}, status=status.HTTP_200_OK)
+@api_view(['GET'])
+def get_ponentes(request):
+    ponentes = Case.objects.exclude(ponente__isnull=True).values_list('ponente', flat=True).distinct()
+
+    return Response(ponentes, status=status.HTTP_200_OK)
 
 #Create a new ref tag in xml to mark it as citation but empty href only
 @api_view(['POST'])
@@ -133,3 +155,33 @@ def get_case_by_slug_or_id(identifier):
         return get_object_or_404(Case, pk=uuid_obj)
     except (ValueError, Case.DoesNotExist):
         return get_object_or_404(Case, slug=identifier)
+
+@api_view(['PATCH'])
+def update_fallo(request, case_id):
+    fallo = request.data.get('fallo','')
+    if not fallo:
+        return Response({'error':'Fallo is required'}, status=status.HTTP_400_BAD_REQUEST)
+    case_obj = get_object_or_404(Case, pk = case_id)
+    case_obj.fallo = fallo
+    case_obj.save()
+    return  Response(status=status.HTTP_204_NO_CONTENT)
+
+@api_view(['PATCH'])
+def update_opinion(request, case_id):
+    opinion = request.data.get('opinion','')
+    if not opinion:
+        return Response({'error':'Fallo is required'}, status=status.HTTP_400_BAD_REQUEST)
+    case_obj = get_object_or_404(Case, pk = case_id)
+    case_obj.opinion = opinion
+    case_obj.save()
+    return  Response(status=status.HTTP_204_NO_CONTENT)
+
+@api_view(['PATCH'])
+def update_motion(request, case_id):
+    motion = request.data.get('pendingIncident','')
+    if not motion:
+        return Response({'error':'Fallo is required'}, status=status.HTTP_400_BAD_REQUEST)
+    case_obj = get_object_or_404(Case, pk = case_id)
+    case_obj.motion = motion
+    case_obj.save()
+    return  Response(status=status.HTTP_204_NO_CONTENT)
