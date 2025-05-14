@@ -2,7 +2,9 @@ from lxml import etree as ET
 from case.models import Case
 from .helpers import  convert_xml_to_html
 import re
-from bs4 import BeautifulSoup
+
+from lxml import etree as ET
+
 
 def extract_citations_from_xml(xml_content):
     ns = {'phillaw': 'redphil/resources/schema'}

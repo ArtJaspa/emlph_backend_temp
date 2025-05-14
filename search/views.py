@@ -30,10 +30,13 @@ class SearchView(APIView):
     def get(self, request):
         query = self.request.GET.get('q','')
         division = self.request.GET.get('division','')
-        practice_area = self.request.GET.get('practice_area','')
+        practice_area = self.request.GET.get('practiceArea','')
         ponente = self.request.GET.get('ponente','')
         sort_by = self.request.GET.get('sortBy','hit_count')
         order = self.request.GET.get('order','desc')
+        date_from = self.request.GET.get('dateFrom', '')
+        date_to = self.request.GET.get('dateTo', '')
+
 
         if not query:
             return Response({'message':'query is required.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -69,12 +72,15 @@ class SearchView(APIView):
         ).filter(rank__gte = 0.001).order_by(sort_by)
 
 
+        if practice_area:
+            cases_results = cases_results.filter(practice_areas__name__icontains = practice_area)
         if division:
             cases_results = cases_results.filter(division__icontains=division)
-        if practice_area:
-            cases_results = cases_results.filter(practice_area__name__icontains = practice_area)
         if ponente:
             cases_results = cases_results.filter(ponente__icontains = ponente)
+
+        if date_from and date_to:
+            cases_results = cases_results.filter(decision_date__lte = date_to, decision_date__gte = date_from)
 
         paginator = self.pagination_class()
         paginated_cases = paginator.paginate_queryset(cases_results, request)

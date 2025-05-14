@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.permissions import AllowAny
+from django.utils.timezone import now
 
 from .serializers import (
     CurrentUserSerializer
@@ -26,6 +27,8 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         data = super().validate(attrs)
         user = self.user
+        self.user.last_login = now()
+        self.user.save(update_fields=['last_login'])
         data['is_staff'] = user.is_staff
 
         return data
