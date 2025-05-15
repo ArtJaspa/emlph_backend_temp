@@ -1,9 +1,9 @@
 from django.db import models
-from .helpers import generate_unique_case_id
 from django.core.exceptions import ValidationError
 from django.conf import settings
 import uuid
 from django.utils.text import slugify
+from .handlers import CaseXMLHandler
 
 USER = settings.AUTH_USER_MODEL
 
@@ -53,7 +53,12 @@ class Case(models.Model):
     status = models.CharField(max_length=50, choices=CASE_STATUS_CHOICES, default='raw')
     fallo = models.TextField(null=True, blank=True)
 
-    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)\
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+
+
+    @property
+    def xml_handler(self):
+        return CaseXMLHandler(self.raw_xml)
 
 
     def save(self, *args, **kwargs):

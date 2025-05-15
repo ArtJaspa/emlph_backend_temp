@@ -3,8 +3,8 @@ from .views import (
     CaseStatsView,
     get_total_cases,
     add_new_ref_citation,
-    add_practice_area,
-    remove_practice_area,
+    # add_practice_area,
+    # remove_practice_area,
     PullCaseView,
     PrecedingCasesView,
     CaseView,
@@ -15,11 +15,10 @@ from .views import (
     update_opinion,
     update_motion,
     get_ponentes,
-    add_document_id_to_citation,
-    update_treatment_to_citation,
-    update_citation_type,
+    update_citation_ref,
     RecentlyOpenedCasesView,
-    MyAnnotationsView
+    MyAnnotationsView,
+    PracticeAreaView
 
 )
 from highlight.views import HighlightsView
@@ -39,15 +38,15 @@ urlpatterns = [
     path('<str:slug_or_id>/citations', CaseCitationsView.as_view(), name='case-citations'),
     path('<str:case_id>/preceding_cases', PrecedingCasesView.as_view()),
     path('<str:case_id>/add-new-citation', add_new_ref_citation),
-    path('<str:case_id>/add-practice-area', add_practice_area),
-    path('<str:case_id>/remove-practice-area', remove_practice_area),
+    path('<str:case_id>/add-practice-area', PracticeAreaView.as_view()),
+    path('<str:case_id>/remove-practice-area', PracticeAreaView.as_view()),
     path('<str:case_id>/highlights', HighlightsView.as_view()),
     path('<str:case_id>/update-fallo', update_fallo),
     path('<str:case_id>/update-opinion', update_opinion),
     path('<str:case_id>/update-pending-incident', update_motion),
-    path('<str:case_id>/add-document-id', add_document_id_to_citation),
-    path('<str:case_id>/update-citation-treatment', update_treatment_to_citation),
-    path('<str:case_id>/update-citation-type', update_citation_type),
+    path('<str:case_id>/add-document-id', update_citation_ref),
+    path('<str:case_id>/update-citation-treatment', update_citation_ref),
+    path('<str:case_id>/update-citation-type', update_citation_ref),
 
 
 ]

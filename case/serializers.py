@@ -11,7 +11,6 @@ from .models import (
     Case,
     ExternalPrecedingCase,
     RecentlyOpenedCase)
-from .utils import extract_citations_from_xml, extract_html_content_from_xml
 
 class SearchCasesSerializer(ModelSerializer):
     headline = CharField( read_only = True)
@@ -35,7 +34,7 @@ class CaseContentSerializer(ModelSerializer):
         fields = ['id','paragraphs_html']
 
     def get_paragraphs_html(self, obj):
-        return extract_html_content_from_xml(obj.raw_xml)
+        return obj.xml_handler.to_html()
 
 class CaseCitationsSerializer(ModelSerializer):
     citations = SerializerMethodField()
@@ -43,7 +42,8 @@ class CaseCitationsSerializer(ModelSerializer):
         model = Case
         fields = ['id','citations']
     def get_citations(self, obj):
-        return [citation for citation in extract_citations_from_xml(obj.raw_xml) if citation["text"] != obj.primary_case_number]
+        return [citation for citation in obj.xml_handler.get_citations() if citation["text"] != obj.primary_case_number]
+
 class ExternalPrecedingCaseSerializer(ModelSerializer):
     class Meta:
         model = ExternalPrecedingCase
