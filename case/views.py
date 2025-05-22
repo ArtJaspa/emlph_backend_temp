@@ -66,6 +66,10 @@ class CaseView(APIView):
         case_obj = get_case_by_slug_or_id(slug_or_id)
         case_viewed.send(sender= self.__class__, user = request.user, case = case_obj)
         serializer = CaseContentSerializer(case_obj)
+
+        if not request.user.is_staff:
+            case_obj.views = case_obj.views  + 1
+            case_obj.save()
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def _get_assigned_cases(self, request):

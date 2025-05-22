@@ -102,7 +102,9 @@ DJOSER = {
          "user_list": ["rest_framework.permissions.IsAdminUser"],
     },
     'SERIALIZERS':{
-"user": "accounts.serializers.UserSerializer",
+    "user": "accounts.serializers.UserSerializer",
+    "user_create": "accounts.serializers.UserCreateSerializer",
+# "user_create":"accounts.serializers.UserCreateSerializer"
     }
     # 'ACTIVATION_URL': 'activate/{uid}/{token}',
     # 'SEND_ACTIVATION_EMAIL': True,

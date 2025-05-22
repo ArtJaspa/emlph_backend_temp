@@ -12,11 +12,15 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAdminUser
 from django.utils.timezone import now
+from .pagination import UsersPagination
+from django.shortcuts import get_object_or_404
+from pprint import pprint
 
 from .serializers import (
-    CurrentUserSerializer
+    CurrentUserSerializer,
+    UserSerializer
 )
 
 from .models import (
@@ -30,6 +34,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         self.user.last_login = now()
         self.user.save(update_fields=['last_login'])
         data['is_staff'] = user.is_staff
+        data['is_superuser'] = user.is_superuser
 
         return data
 class CustomTokenObtainPairView(TokenObtainPairView):
@@ -63,13 +68,60 @@ class LogoutView(APIView):
 
         return response
 
+class UserUpdateView(APIView):
+    permission_classes = [IsAdminUser]
+    def patch(self, request, user_id):
+        user = get_object_or_404(User, pk = user_id)
+        serializer = UserSerializer(user, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+class UserDeactivateView(APIView):
+    permission_classes = [IsAdminUser]
+    def patch(self, request, user_id):
+        user = get_object_or_404(User, id = user_id)
+        user.is_active = False
+        user.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+class UserActivateView(APIView):
+    permission_classes = [IsAdminUser]
+    def patch(self, request, user_id):
+        user = get_object_or_404(User, id = user_id)
+        user.is_active = True
+        user.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+class UsersView(APIView):
+    pagination_class = UsersPagination
+    def get(self, request):
+        queryset = User.objects.filter(is_staff=False).order_by('pk')
+        paginator = self.pagination_class()
+        paginated_users = paginator.paginate_queryset(queryset,request)
+        serializer = UserSerializer(paginated_users, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+
+class SMEView(APIView):
+    pagination_class = UsersPagination
+    def get(self, request):
+        queryset = User.objects.filter(is_staff=True).order_by('pk')
+        paginator = self.pagination_class()
+        paginated_users = paginator.paginate_queryset(queryset,request)
+        serializer = UserSerializer(paginated_users, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+
 
 class CurrentUserView(APIView):
-    permission_classes = [IsAuthenticated]
     def get(self, request):
         user = request.user
         serializer = CurrentUserSerializer(user)
         return Response(serializer.data, status = status.HTTP_200_OK)
+
+
 class UsersStatsView(APIView):
     def get(self, request):
         users = User.objects.all()

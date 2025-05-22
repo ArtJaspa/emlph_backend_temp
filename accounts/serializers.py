@@ -1,7 +1,7 @@
 # serializers.py
 from djoser.serializers import UserCreateSerializer,UserSerializer
 from accounts.models import User
-from rest_framework.serializers import ModelSerializer
+from rest_framework.serializers import ModelSerializer, DateTimeField
 
 class UserCreateSerializer(UserCreateSerializer):
     class Meta:
@@ -20,9 +20,14 @@ class UserCreateSerializer(UserCreateSerializer):
         return user
 
 class UserSerializer(UserSerializer):
+    last_login = DateTimeField(
+    format="%B %d, %Y %I:%M:%S %p",  # Full month name
+    required=False
+)
     class Meta:
         model = User
-        fields = ('id', 'email', 'first_name', 'last_name', 'occupation', 'company','is_active')
+        fields = ('id', 'email', 'first_name', 'last_name', 'occupation', 'company','is_active','is_staff','is_superuser','last_login')
+
 
 
 class CurrentUserSerializer(ModelSerializer):

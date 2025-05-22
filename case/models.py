@@ -54,6 +54,7 @@ class Case(models.Model):
     fallo = models.TextField(null=True, blank=True)
 
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    views = models.PositiveIntegerField(default=0)
 
 
     @property

@@ -15,8 +15,10 @@ class User(AbstractUser):
     occupation = models.CharField(max_length=100, choices=OCCUPATION_CHOICES, null=True, blank=True)
     company = models.CharField(max_length=255, null=True, blank=True)
     username = models.CharField(max_length=255, null=True, blank=True, unique=True)
+    
 
-    # USERNAME_FIELD = "email"
+
+    USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]
 
     objects = UserManager()
