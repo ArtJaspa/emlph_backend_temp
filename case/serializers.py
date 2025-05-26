@@ -10,7 +10,7 @@ from rest_framework.serializers import (
 from .models import (
     Case,
     ExternalPrecedingCase,
-    RecentlyOpenedCase)
+    RecentlyOpenedCase,)
 
 class SearchCasesSerializer(ModelSerializer):
     headline = CharField( read_only = True)
@@ -23,9 +23,19 @@ class SearchCasesSerializer(ModelSerializer):
 class CaseMetadataSerializer(ModelSerializer):
     practice_areas = StringRelatedField(many=True)
     decision_date = DateField(format="%B %d, %Y",read_only=True)
+    is_bookmarked = SerializerMethodField()
     class Meta:
         model = Case
-        fields = ['id','slug','primary_title','primary_case_number','decision_date','ponente','division','fallo', 'practice_areas','opinion','motion']
+        fields = ['id','slug','primary_title','primary_case_number','decision_date','ponente','division','fallo', 'practice_areas','opinion','motion','is_bookmarked']
+
+
+    def get_is_bookmarked(self, obj):
+        request = self.context.get('request')
+        user = request.user if request else None
+        if not user or user.is_anonymous:
+            return False
+        return obj.bookmarked_by.filter(id=user.id).exists()
+
 
 class CaseContentSerializer(ModelSerializer):
     paragraphs_html = SerializerMethodField()

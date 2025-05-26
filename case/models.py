@@ -12,9 +12,6 @@ class PracticeArea(models.Model):
     def __str__(self):
         return f'{self.name}'
 
-
-
-
 class Case(models.Model):
     id = models.CharField(primary_key=True, max_length=50, editable=False)
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, null=True)
@@ -43,6 +40,7 @@ class Case(models.Model):
     criticized = models.IntegerField(default=0)
     overruled_by_law = models.IntegerField(default=0)
     overruled = models.IntegerField(default=0)
+    bookmarked_by = models.ManyToManyField(USER, related_name='bookmarked_cases', blank=True)
 
     CASE_STATUS_CHOICES = [
          ('live', 'LIVE'),
@@ -83,25 +81,23 @@ class Case(models.Model):
     def __str__(self):
         return f'{self.primary_case_number} |  {self.decision_date}'
 
-
-class Citation(models.Model):
-
-     TREATMENT_CHOICES = [
-          ('cited', 'CITED'),
-          ('discussed','DISCUSSED'),
-          ('criticized','CRITICIZED'),
-          ('overruled by law', 'OVERRULED BY LAW'),
-          ('overruled','OVERRULED')
-     ]
-     CITE_TYPE_CHOICES = [
-         ('statute','STATUTE'),
-         ('rule','RULE'),
-         ('case','CASE'),
-     ]
-     cite_type = models.CharField(max_length=50, choices=CITE_TYPE_CHOICES, null=True, blank=True)
-     case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name='citations')
-     text = models.TextField()
-     treatment = models.CharField(max_length=50, choices=TREATMENT_CHOICES)
+# class Citation(models.Model):
+#      TREATMENT_CHOICES = [
+#           ('cited', 'CITED'),
+#           ('discussed','DISCUSSED'),
+#           ('criticized','CRITICIZED'),
+#           ('overruled by law', 'OVERRULED BY LAW'),
+#           ('overruled','OVERRULED')
+#      ]
+#      CITE_TYPE_CHOICES = [
+#          ('statute','STATUTE'),
+#          ('rule','RULE'),
+#          ('case','CASE'),
+#      ]
+#      cite_type = models.CharField(max_length=50, choices=CITE_TYPE_CHOICES, null=True, blank=True)
+#      case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name='citations')
+#      text = models.TextField()
+#      treatment = models.CharField(max_length=50, choices=TREATMENT_CHOICES)
 
 
 class RecentlyOpenedCase(models.Model):

@@ -2,6 +2,7 @@ from lxml import etree as ET
 from .helpers import convert_xml_to_html
 # from case.utils import determine_citation_type
 from case.helpers import wrap_text_with_ref
+
 class CaseXMLHandler:
     def __init__(self, xml_content):
         self.ns = {'phillaw': 'redphil/resources/schema'}
@@ -59,7 +60,11 @@ class CaseXMLHandler:
                 if doc_id:
                     ref.set('doc-id', doc_id)
                 if treatment:
-                    ref.set('treatment', treatment)
+                    previous_treatment = ref.get('treatment')
+                    if not previous_treatment == treatment:
+                        if previous_treatment == "cited":
+                            pass
+                        ref.set('treatment', treatment)
                 if citation_type:
                     ref.set('type', citation_type)
                 updated = True

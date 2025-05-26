@@ -41,6 +41,8 @@ def linkify_case_citations(case):
                 c.set('ponente', case_found.ponente)
             c.set('decision_date', str(case_found.decision_date))
             c.set('treatment', 'cited')
+            case_found.cited += 1
+            case_found.save()
         c.set('type', determine_citation_type(text))
     return handler.get_updated_xml()
 

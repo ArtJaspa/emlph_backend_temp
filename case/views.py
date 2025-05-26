@@ -15,6 +15,7 @@ from rest_framework import serializers
 from highlight.serializers import HighlightSerializer
 from .signals import case_viewed
 
+
 import uuid
 
 
@@ -81,7 +82,7 @@ class CaseView(APIView):
 class CaseMetadataView(APIView):
     def get(self, request, slug_or_id):
         case_obj = get_case_by_slug_or_id(slug_or_id)
-        serializer = CaseMetadataSerializer(case_obj)
+        serializer = CaseMetadataSerializer(case_obj, context={'request': request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
@@ -195,6 +196,21 @@ class PracticeAreaView(APIView):
 
         case_obj.practice_areas.remove(area)
         return Response({'message': 'Practice area removed'}, status=status.HTTP_200_OK)
+
+class BookmarkCaseView(APIView):
+    def post(self, request, case_id):
+        case_to_save = get_object_or_404(Case,id = case_id)
+        bookmarked = case_to_save.bookmarked_by.filter(id=request.user.id).exists()
+        if not bookmarked:
+            case_to_save.bookmarked_by.add(request.user)
+        else:
+            case_to_save.bookmarked_by.remove(request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def get(self, request):
+        bookmarked_cases = request.user.bookmarked_cases.all()
+        serializer = CaseMetadataSerializer(bookmarked_cases,many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 @api_view(['GET'])
 def get_total_cases(request):

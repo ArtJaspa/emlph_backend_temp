@@ -18,7 +18,8 @@ from .views import (
     update_citation_ref,
     RecentlyOpenedCasesView,
     MyAnnotationsView,
-    PracticeAreaView
+    PracticeAreaView,
+    BookmarkCaseView
 
 )
 from highlight.views import HighlightsView
@@ -32,8 +33,10 @@ urlpatterns = [
     path('stats', CaseStatsView.as_view()),
     path('history', RecentlyOpenedCasesView.as_view()),
     path('annotations', MyAnnotationsView.as_view()),
+    path('bookmarked', BookmarkCaseView.as_view()),
     path('<str:slug_or_id>', CaseView.as_view(), name='case-detail'),
     path('<str:case_id>/summary', CaseSummaryView.as_view(), name='case-summary'),
+    path('<str:case_id>/bookmark', BookmarkCaseView.as_view(), name='case-summary'),
     path('<str:slug_or_id>/metadata', CaseMetadataView.as_view(), name='case-metadata'),
     path('<str:slug_or_id>/citations', CaseCitationsView.as_view(), name='case-citations'),
     path('<str:case_id>/preceding_cases', PrecedingCasesView.as_view()),
