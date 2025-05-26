@@ -3,7 +3,6 @@ from django.core.exceptions import ValidationError
 from django.conf import settings
 import uuid
 from django.utils.text import slugify
-from .handlers import CaseXMLHandler
 
 USER = settings.AUTH_USER_MODEL
 
@@ -34,12 +33,7 @@ class Case(models.Model):
     )
     relationship_to_preceding_case = models.TextField(null=True, blank=True)
     raw_xml = models.TextField(null=True, blank=True)
-    #Case analysis
-    cited = models.IntegerField(default=0)
-    discussed = models.IntegerField(default=0)
-    criticized = models.IntegerField(default=0)
-    overruled_by_law = models.IntegerField(default=0)
-    overruled = models.IntegerField(default=0)
+
     bookmarked_by = models.ManyToManyField(USER, related_name='bookmarked_cases', blank=True)
 
     CASE_STATUS_CHOICES = [
@@ -53,12 +47,7 @@ class Case(models.Model):
 
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     views = models.PositiveIntegerField(default=0)
-
-
-    @property
-    def xml_handler(self):
-        return CaseXMLHandler(self.raw_xml)
-
+    is_linked = models.BooleanField(default=False) #tells if case is already scanned to auto link
 
     def save(self, *args, **kwargs):
         if not self.slug and self.primary_case_number and self.decision_date:
@@ -81,23 +70,27 @@ class Case(models.Model):
     def __str__(self):
         return f'{self.primary_case_number} |  {self.decision_date}'
 
-# class Citation(models.Model):
-#      TREATMENT_CHOICES = [
-#           ('cited', 'CITED'),
-#           ('discussed','DISCUSSED'),
-#           ('criticized','CRITICIZED'),
-#           ('overruled by law', 'OVERRULED BY LAW'),
-#           ('overruled','OVERRULED')
-#      ]
-#      CITE_TYPE_CHOICES = [
-#          ('statute','STATUTE'),
-#          ('rule','RULE'),
-#          ('case','CASE'),
-#      ]
-#      cite_type = models.CharField(max_length=50, choices=CITE_TYPE_CHOICES, null=True, blank=True)
-#      case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name='citations')
-#      text = models.TextField()
-#      treatment = models.CharField(max_length=50, choices=TREATMENT_CHOICES)
+class CaseCitation(models.Model):
+    citing_case = models.ForeignKey('Case', on_delete=models.CASCADE, related_name='citations_made')
+    cited_case = models.ForeignKey('Case', on_delete=models.CASCADE, related_name='citations_received')
+    treatment = models.CharField(
+        max_length=50,
+        choices=[
+            ('cited', 'Cited'),
+            ('discussed', 'Discussed'),
+            ('criticized', 'Criticized'),
+            ('overruled_by_law', 'Overruled by Law'),
+            ('overruled', 'Overruled'),
+        ],
+        null=True,
+        blank=True
+    )
+    citation_type = models.CharField(max_length=50, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('citing_case', 'cited_case')
+
 
 
 class RecentlyOpenedCase(models.Model):

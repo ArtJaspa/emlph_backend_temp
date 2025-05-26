@@ -4,6 +4,7 @@ from .models import (
     PracticeArea,
     ExternalPrecedingCase,
     RecentlyOpenedCase,
+    CaseCitation
 
         )
 
@@ -18,4 +19,5 @@ class CustomRecentAdmin(admin.ModelAdmin):
 admin.site.register(Case, CustomCaseAdmin)
 admin.site.register(PracticeArea)
 admin.site.register(ExternalPrecedingCase)
+admin.site.register(CaseCitation)
 admin.site.register(RecentlyOpenedCase,CustomRecentAdmin)

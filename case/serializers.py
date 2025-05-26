@@ -7,6 +7,8 @@ from rest_framework.serializers import (
     DateField
 )
 
+from .handlers import CaseXMLHandler
+
 from .models import (
     Case,
     ExternalPrecedingCase,
@@ -44,7 +46,7 @@ class CaseContentSerializer(ModelSerializer):
         fields = ['id','paragraphs_html']
 
     def get_paragraphs_html(self, obj):
-        return obj.xml_handler.to_html()
+        return CaseXMLHandler(obj).to_html()
 
 class CaseCitationsSerializer(ModelSerializer):
     citations = SerializerMethodField()
@@ -52,7 +54,7 @@ class CaseCitationsSerializer(ModelSerializer):
         model = Case
         fields = ['id','citations']
     def get_citations(self, obj):
-        return [citation for citation in obj.xml_handler.get_citations() if citation["text"] != obj.primary_case_number]
+        return [citation for citation in CaseXMLHandler(obj).get_citations() if citation["text"] != obj.primary_case_number]
 
 class ExternalPrecedingCaseSerializer(ModelSerializer):
     class Meta:

@@ -14,6 +14,7 @@ from highlight.models import Highlight
 from rest_framework import serializers
 from highlight.serializers import HighlightSerializer
 from .signals import case_viewed
+from .handlers import CaseXMLHandler
 
 
 import uuid
@@ -233,7 +234,7 @@ def add_new_ref_citation(request, case_id):
     if case is None:
         return Response({'error':'Case is not found'}, status=status.HTTP_400_BAD_REQUEST)
 
-    xml_handler = case.xml_handler
+    xml_handler = CaseXMLHandler(case)
     xml_handler.create_new_ref(target_text)
     xml_root = xml_handler.get_updated_xml()
 
@@ -243,30 +244,6 @@ def add_new_ref_citation(request, case_id):
     case.raw_xml = xml_root
     case.save()
     return Response({'message':'Success'},status=status.HTTP_204_NO_CONTENT)
-
-# @api_view(['POST'])
-# def add_practice_area(request, case_id):
-#     practice_areas = request.data.get('areas',[])
-
-#     case_obj = get_object_or_404(Case, id = case_id)
-#     case_obj.practice_areas.clear()
-#     for area_name in practice_areas:
-#         area, _ = PracticeArea.objects.get_or_create(name = area_name)
-#         case_obj.practice_areas.add(area)
-#     return Response({'message':'Practice areas added'}, status=status.HTTP_201_CREATED)
-
-# @api_view(['DELETE'])
-# def remove_practice_area(request, case_id):
-#     practice_area = request.data.get('area')
-
-#     if not practice_area:
-#         return Response({'error': 'tags must be a list of strings'}, status=400)
-
-#     case_obj = get_object_or_404(Case, id = case_id)
-#     area, _ = PracticeArea.objects.get_or_create(name = practice_area)
-#     case_obj.practice_areas.remove(area)
-#     return Response({'message':'Practice areas removed'}, status=status.HTTP_201_CREATED)
-
 
 def get_case_by_slug_or_id(identifier):
     try:
@@ -316,7 +293,7 @@ def update_citation_ref(request, case_id):
         update_kwargs['citation_type'] = citation_type
 
     current_case = get_object_or_404(Case, pk=case_id)
-    xml_handler = current_case.xml_handler
+    xml_handler = CaseXMLHandler(current_case)
 
     if xml_handler.update_ref(**update_kwargs):
         current_case.raw_xml = xml_handler.get_updated_xml()
