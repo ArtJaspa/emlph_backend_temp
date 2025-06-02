@@ -3,9 +3,17 @@ from django.core.exceptions import ValidationError
 from django.conf import settings
 import uuid
 from django.utils.text import slugify
+from datetime import datetime, timedelta
+from django.utils import timezone
 
 USER = settings.AUTH_USER_MODEL
 
+class CaseSummary(models.Model):
+    key_facts = models.TextField()
+    legal_issues = models.TextField()
+    decision = models.TextField()
+    relevant_principles = models.TextField()
+    implications = models.TextField()
 class PracticeArea(models.Model):
     name = models.CharField(max_length=100)
     def __str__(self):
@@ -24,7 +32,7 @@ class Case(models.Model):
     practice_areas = models.ManyToManyField(PracticeArea, blank=True)
     motion = models.CharField(max_length=500, null=True, blank=True)
     opinion = models.CharField(max_length=100, null=True, blank=True)
-    summary = models.TextField(null=True, blank=True)
+    summary = models.OneToOneField(CaseSummary, null=True, blank=True, on_delete=models.CASCADE)
     preceding_case = models.OneToOneField(
         'self',
         on_delete=models.SET_NULL,
@@ -45,9 +53,9 @@ class Case(models.Model):
     status = models.CharField(max_length=50, choices=CASE_STATUS_CHOICES, default='raw')
     fallo = models.TextField(null=True, blank=True)
 
-    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     views = models.PositiveIntegerField(default=0)
     is_linked = models.BooleanField(default=False) #tells if case is already scanned to auto link
+    is_assigned = models.BooleanField(default=False)
 
     def save(self, *args, **kwargs):
         if not self.slug and self.primary_case_number and self.decision_date:
@@ -91,14 +99,11 @@ class CaseCitation(models.Model):
     class Meta:
         unique_together = ('citing_case', 'cited_case')
 
-
-
 class RecentlyOpenedCase(models.Model):
     user = models.ForeignKey(USER, on_delete=models.CASCADE)
     case = models.ForeignKey(Case, on_delete=models.CASCADE)
     first_viewed = models.DateTimeField(auto_now_add=True)
     last_viewed = models.DateTimeField(auto_now=True)
-
 
 class ExternalPrecedingCase(models.Model):
     related_case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name='external_preceding_cases')
@@ -110,3 +115,7 @@ class ExternalPrecedingCase(models.Model):
     division = models.CharField(max_length = 255,null=True, blank=True)
 
     pdf_file = models.FileField(upload_to="documents/", null=True, blank=True)
+
+class Keyword(models.Model):
+    text = models.CharField(max_length=500)
+    case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name="keywords")

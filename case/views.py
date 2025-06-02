@@ -8,17 +8,19 @@ from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
 from xml.etree import ElementTree as ET
 from rest_framework.serializers import ModelSerializer
-from case.models import (Case, PracticeArea, RecentlyOpenedCase)
-from case.serializers import (CaseMetadataSerializer, CaseCitationsSerializer, ExternalPrecedingCaseSerializer, RecentlyOpenedCasesSerializer, CaseContentSerializer)
+from case.models import (Case, PracticeArea, RecentlyOpenedCase, CaseCitation)
+from task.models import Task
+from case.serializers import (CaseMetadataSerializer, CaseCitationsSerializer, ExternalPrecedingCaseSerializer, RecentlyOpenedCasesSerializer, CaseContentSerializer, MostSearchedCaseSerializer, CitationAnalysisSerializer)
+from task.serializers import TaskSerializer
 from highlight.models import Highlight
 from rest_framework import serializers
 from highlight.serializers import HighlightSerializer
 from .signals import case_viewed
 from .handlers import CaseXMLHandler
-
-
+from django.db.models import Count
+from django.db.models.functions import Extract
+from datetime import datetime, timedelta
 import uuid
-
 
 class PrecedingCasesView(APIView):
     parser_classes = (MultiPartParser, FormParser)
@@ -75,10 +77,9 @@ class CaseView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def _get_assigned_cases(self, request):
-        my_cases = Case.objects.filter(assigned_to=request.user)
-        serializer = CaseMetadataSerializer(my_cases, many=True)
+        my_tasks = Task.objects.filter(assigned_to=request.user)
+        serializer = TaskSerializer(my_tasks, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
-
 
 class CaseMetadataView(APIView):
     def get(self, request, slug_or_id):
@@ -86,25 +87,11 @@ class CaseMetadataView(APIView):
         serializer = CaseMetadataSerializer(case_obj, context={'request': request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-
 class CaseCitationsView(APIView):
     def get(self, request, slug_or_id):
         case_obj = get_case_by_slug_or_id(slug_or_id)
         serializer = CaseCitationsSerializer(case_obj)
         return Response(serializer.data)
-
-
-class PullCaseView(APIView):
-    permission_classes = [IsStaffUser]
-
-    def get(self, request):
-        random_case = Case.objects.filter(assigned_to=None).first()
-        if not random_case:
-            return Response({'detail': 'No unassigned cases left.'}, status=status.HTTP_404_NOT_FOUND)
-        random_case.assigned_to = request.user
-        random_case.save()
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
 
 class CaseStatsView(APIView):
     def get(self, request):
@@ -116,7 +103,6 @@ class CaseStatsView(APIView):
             "processing": queryset.filter(status='processing').count(),
         }
         return Response(stats)
-
 
 class CaseSummaryView(APIView):
     def get(self, request, case_id):
@@ -133,13 +119,12 @@ class CaseSummaryView(APIView):
         case_obj.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-
 class RecentlyOpenedCasesView(APIView):
     def get(self, request):
         opened_cases = RecentlyOpenedCase.objects.filter(user=request.user).order_by('-last_viewed')
         serializer = RecentlyOpenedCasesSerializer(opened_cases, many=True)
         return Response(serializer.data)
-#get cases with highlights
+
 class AnnotationsSerializer(ModelSerializer):
     first_highlight = serializers.SerializerMethodField()
 
@@ -212,6 +197,151 @@ class BookmarkCaseView(APIView):
         bookmarked_cases = request.user.bookmarked_cases.all()
         serializer = CaseMetadataSerializer(bookmarked_cases,many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+class MostSearchedCaseView(APIView):
+    def get(self, request):
+        most_searched = Case.objects.all().order_by('-views')[:5]
+        serializer = MostSearchedCaseSerializer(most_searched, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+class CitationAnalysisView(APIView):
+    def get(self, request, case_id):
+        case = get_object_or_404(Case, id = case_id)
+        citations = CaseCitation.objects.filter(cited_case = case)
+
+class CitationAnalysisView(APIView):
+    def get(self, request, case_id):
+        case = get_object_or_404(Case, id=case_id)
+
+        # Get all citations where this case is cited (incoming citations)
+        incoming_citations = CaseCitation.objects.filter(cited_case=case)
+
+        # Get all citations made by this case (outgoing citations)
+        outgoing_citations = CaseCitation.objects.filter(citing_case=case)
+
+        # Analysis of incoming citations (how others treat this case)
+        incoming_analysis = self._analyze_citations(incoming_citations, 'citing_case')
+
+        # Analysis of outgoing citations (how this case treats others)
+        outgoing_analysis = self._analyze_citations(outgoing_citations, 'cited_case')
+
+        # Get recent critical citations (last 5 years)
+        five_years_ago = datetime.now() - timedelta(days=5*365)
+
+        recent_critical = incoming_citations.filter(
+            treatment__in=['criticized', 'overruled', 'overruled_by_law'],
+            created_at__gte=five_years_ago
+        ).select_related('citing_case')
+
+        # Calculate citation authority score
+        authority_score = self._calculate_authority_score(incoming_analysis)
+
+        response_data = {
+            'case_id': case_id,
+            'case_name': case.name if hasattr(case, 'name') else f"Case {case_id}",
+
+            # Incoming citations analysis
+            'citations_received': {
+                'total_count': incoming_citations.count(),
+                'by_treatment': incoming_analysis['by_treatment'],
+                'by_year': incoming_analysis['by_year'],
+                'treatment_percentages': incoming_analysis['percentages'],
+            },
+
+            # Outgoing citations analysis
+            'citations_made': {
+                'total_count': outgoing_citations.count(),
+                'by_treatment': outgoing_analysis['by_treatment'],
+                'by_year': outgoing_analysis['by_year'],
+                'treatment_percentages': outgoing_analysis['percentages'],
+            },
+
+            # Key metrics
+            'key_metrics': {
+                'times_overruled': incoming_analysis['by_treatment'].get('overruled', 0),
+                'times_overruled_by_law': incoming_analysis['by_treatment'].get('overruled_by_law', 0),
+                'times_criticized': incoming_analysis['by_treatment'].get('criticized', 0),
+                'times_positively_cited': incoming_analysis['by_treatment'].get('cited', 0) ,
+                'times_discussed':incoming_analysis['by_treatment'].get('discussed', 0),
+                'authority_score': authority_score,
+                'is_frequently_overruled': incoming_analysis['by_treatment'].get('overruled', 0) > 2,
+            },
+
+            # Recent critical treatment
+            'recent_negative_treatment': [
+                {
+                    'citing_case_id': citation.citing_case.id,
+                    'citing_case_name': getattr(citation.citing_case, 'name', f"Case {citation.citing_case.id}"),
+                    'treatment': citation.treatment,
+                    'date': citation.created_at.strftime('%Y-%m-%d'),
+                }
+                for citation in recent_critical[:10]  # Limit to 10 most recent
+            ],
+
+        }
+
+        return Response(response_data, status=status.HTTP_200_OK)
+
+    def _analyze_citations(self, citations, related_case_field):
+        """Analyze citations and return statistics"""
+
+        # Count by treatment type
+        treatment_counts = citations.values('treatment').annotate(
+            count=Count('id')
+        ).order_by('-count')
+
+        by_treatment = {item['treatment'] or 'unspecified': item['count']
+                       for item in treatment_counts}
+
+        # Count by year - FIXED: Using Django's Extract function for PostgreSQL compatibility
+        year_counts = citations.annotate(
+            year=Extract('created_at', 'year')
+        ).values('year').annotate(
+            count=Count('id')
+        ).order_by('year')
+
+        # Convert year to string for consistency with original format
+        by_year = {str(item['year']): item['count'] for item in year_counts if item['year']}
+
+        # Calculate percentages
+        total = citations.count()
+        percentages = {}
+        if total > 0:
+            for treatment, count in by_treatment.items():
+                percentages[treatment] = round((count / total) * 100, 1)
+
+        return {
+            'by_treatment': by_treatment,
+            'by_year': by_year,
+            'percentages': percentages,
+            'total': total
+        }
+
+    def _calculate_authority_score(self, incoming_analysis):
+        """Calculate a simple authority score based on citation patterns"""
+        treatment_counts = incoming_analysis['by_treatment']
+
+        # Weighted scoring system
+        positive_weight = 2  # cited, discussed
+        negative_weight = -3  # criticized, overruled
+
+        positive_citations = (treatment_counts.get('cited', 0) +
+                            treatment_counts.get('discussed', 0))
+        negative_citations = (treatment_counts.get('criticized', 0) +
+                            treatment_counts.get('overruled', 0) +
+                            treatment_counts.get('overruled_by_law', 0))
+
+        score = (positive_citations * positive_weight) + (negative_citations * negative_weight)
+
+        # Normalize to 0-100 scale
+        total_citations = positive_citations + negative_citations
+        if total_citations > 0:
+            normalized_score = max(0, min(100, 50 + (score / total_citations) * 50))
+        else:
+            normalized_score = 50  # Neutral if no citations
+
+        return round(normalized_score, 1)
+
 
 @api_view(['GET'])
 def get_total_cases(request):
@@ -312,56 +442,3 @@ def update_case_field(request, case_id, field_name, field_label=None, request_ke
     setattr(case_obj, field_name, value)
     case_obj.save()
     return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-
-# class CaseCitationsView(APIView):
-#     def get(self, request, slug_or_id):
-#         case_obj = get_case_by_slug_or_id(slug_or_id)
-#         serializer = CaseCitationsSerializer(case_obj)
-#         return Response(serializer.data, status=status.HTTP_200_OK)
-
-# class PullCaseView(APIView):
-#     permission_classes = [IsStaffUser]
-#     def get(self, request):
-#         random_case = Case.objects.filter(assigned_to = None).first()
-#         random_case.assigned_to = request.user
-#         random_case.save()
-#         return Response(status=status.HTTP_204_NO_CONTENT)
-
-# class CaseStatsView(APIView):
-#     def get(self, request):
-#         cases = Case.objects.all()
-#         total = cases.count()
-#         raw = cases.filter(status = 'raw').count()
-#         live = cases.filter(status = 'live').count()
-#         processing = cases.filter(status = 'processing').count()
-
-#         stats = {
-#             "total":total,
-#             "raw":raw,
-#             "live":live,
-#             "processing":processing
-#         }
-
-#         return Response(stats, status=status.HTTP_200_OK)
-
-# class CaseSummaryView(APIView):
-#     def get(self, request, case_id):
-#         case_obj = get_object_or_404(Case, pk = case_id)
-#         return Response({"summary": case_obj.summary}, status=status.HTTP_200_OK)
-
-#     def post(self, request, case_id):
-#         summary = request.data.get('summary','')
-#         if not summary:
-#             return Response({'error':'summary is required'}, status=status.HTTP_400_BAD_REQUEST)
-#         case_obj = get_object_or_404(Case, pk = case_id)
-#         case_obj.summary = summary
-#         case_obj.save()
-#         return Response(status=status.HTTP_204_NO_CONTENT)
-
-# class RecentlyOpenedCasesView(APIView):
-#     def get(self, request):
-#         opened_cases = RecentlyOpenedCase.objects.filter(user = request.user).order_by('last_viewed')
-#         serializer = RecentlyOpenedCasesSerializer(opened_cases, many=True)
-#         return Response(serializer.data,status=status.HTTP_200_OK)

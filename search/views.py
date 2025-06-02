@@ -12,25 +12,19 @@ from case.models import Case
 from case.serializers import CaseMetadataSerializer, SearchCasesSerializer
 from case.pagination import CasePagination
 
+from .swagger_schemas import search_query_parameters, search_responses
+
 
 class SearchView(APIView):
     pagination_class = CasePagination
 
     @swagger_auto_schema(
-        manual_parameters=[
-            openapi.Parameter(
-                "q", openapi.IN_QUERY,
-                description="Search keyword",
-                type=openapi.TYPE_STRING,
-                required=False
-            )
-        ],
-        responses={200: "List of matching cases and statutes"}
+        manual_parameters=search_query_parameters,
     )
     def get(self, request):
         query = self.request.GET.get('q','')
         division = self.request.GET.get('division','')
-        practice_area = self.request.GET.get('practiceArea','')
+        practice_area = self.request.GET.get('area','')
         ponente = self.request.GET.get('ponente','')
         sort_by = self.request.GET.get('sortBy','hit_count')
         order = self.request.GET.get('order','desc')
@@ -41,13 +35,19 @@ class SearchView(APIView):
         if not query:
             return Response({'message':'query is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        if not query or len(query) < 2:  # Minimum search length
+            return Response(
+                {'error': 'Search query must be at least 2 characters long.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
 
         search_vector = SearchVector("primary_title","full_text")
         search_query = SearchQuery(query)
         search_headline = SearchHeadline(
                 "full_text",
                 search_query,
-                start_sel="<b>",
+                start_sel="<b class='headline'>",
                 stop_sel="</b>",
                 max_words=25,
                 min_words=20,
@@ -55,6 +55,7 @@ class SearchView(APIView):
                 highlight_all=True,
                 max_fragments=1
             )
+
 
         #raw sql to count hit counts of word
         word_hit_sql = """

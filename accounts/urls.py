@@ -27,5 +27,4 @@ urlpatterns = [
     path('deactivate-user/<int:user_id>',UserDeactivateView.as_view()),
     path('activate-user/<int:user_id>',UserActivateView.as_view()),
     path('smes/', SMEView.as_view()),
-
 ]

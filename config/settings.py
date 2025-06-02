@@ -25,7 +25,7 @@ ALLOWED_HOSTS = [
     '10.160.153.131',
     '10.160.179.195',
     '10.160.150.165',
-    '10.160.150.167'
+    '10.160.150.167',
 ]
 
 INSTALLED_APPS = [
@@ -46,6 +46,8 @@ INSTALLED_APPS = [
     'case',
     'search',
     'highlight',
+    'analytics',
+    'task'
 
 ]
 
@@ -58,6 +60,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'accounts.middleware.UpdateLastActivityMiddleware'
 ]
 
 ROOT_URLCONF = 'config.urls'

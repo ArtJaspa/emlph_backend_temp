@@ -4,7 +4,10 @@ from rest_framework.serializers import (
     IntegerField,
     SerializerMethodField,
     StringRelatedField,
-    DateField
+    DateField,
+    Serializer,
+    DictField,
+    ListField
 )
 
 from .handlers import CaseXMLHandler
@@ -12,7 +15,8 @@ from .handlers import CaseXMLHandler
 from .models import (
     Case,
     ExternalPrecedingCase,
-    RecentlyOpenedCase,)
+    RecentlyOpenedCase,
+    )
 
 class SearchCasesSerializer(ModelSerializer):
     headline = CharField( read_only = True)
@@ -43,7 +47,7 @@ class CaseContentSerializer(ModelSerializer):
     paragraphs_html = SerializerMethodField()
     class Meta:
         model = Case
-        fields = ['id','paragraphs_html']
+        fields = ['id','primary_title','primary_case_number','decision_date','paragraphs_html']
 
     def get_paragraphs_html(self, obj):
         return CaseXMLHandler(obj).to_html()
@@ -66,3 +70,18 @@ class RecentlyOpenedCasesSerializer(ModelSerializer):
     class Meta:
         model = RecentlyOpenedCase
         fields = '__all__'
+
+class MostSearchedCaseSerializer(ModelSerializer):
+    class Meta:
+        model = Case
+        fields = ['id', 'primary_case_number', 'views']
+
+
+class CitationAnalysisSerializer(Serializer):
+    case_id = IntegerField()
+    case_name = CharField()
+    citations_received = DictField()
+    citations_made = DictField()
+    key_metrics = DictField()
+    recent_negative_treatment = ListField()
+    summary = CharField()

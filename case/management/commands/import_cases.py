@@ -83,7 +83,7 @@ def migrate_case_from_xml(xml_content):
     print("Raw decision date:", decision_date, "Type:", type(decision_date))
     case_data = {
         'decision_date': parse_decision_date(decision_date),
-        'full_text': ''.join(line.strip() for line in judgment_body.itertext()).strip(),
+        'full_text': ''.join(f'{line.strip()} ' for line in judgment_body.itertext()).strip(),
         'ponente': ''.join(judge.itertext()).strip() if judge is not None else None,
         'division': ''.join(court.itertext()).strip() if court is not None else None,
         'primary_title':''.join(primary_title.itertext()).strip(),

@@ -5,7 +5,6 @@ from .views import (
     add_new_ref_citation,
     # add_practice_area,
     # remove_practice_area,
-    PullCaseView,
     PrecedingCasesView,
     CaseView,
     CaseMetadataView,
@@ -19,23 +18,26 @@ from .views import (
     RecentlyOpenedCasesView,
     MyAnnotationsView,
     PracticeAreaView,
-    BookmarkCaseView
-
+    BookmarkCaseView,
+    MostSearchedCaseView,
+    CitationAnalysisView
 )
 from highlight.views import HighlightsView
 
 urlpatterns = [
     path('', CaseView.as_view()),
-    path('pull', PullCaseView.as_view()),
     path('ponentes', get_ponentes),
-
     path('total', get_total_cases),
     path('stats', CaseStatsView.as_view()),
     path('history', RecentlyOpenedCasesView.as_view()),
     path('annotations', MyAnnotationsView.as_view()),
     path('bookmarked', BookmarkCaseView.as_view()),
+    path('most-searched', MostSearchedCaseView.as_view()),
+    # path('my-tasks', MyTasksView.as_view()),
+    # path('task/<int:task_id>', TaskView.as_view()),
     path('<str:slug_or_id>', CaseView.as_view(), name='case-detail'),
     path('<str:case_id>/summary', CaseSummaryView.as_view(), name='case-summary'),
+    path('<str:case_id>/citation-analysis', CitationAnalysisView.as_view(), name='case-citation-analysis'),
     path('<str:case_id>/bookmark', BookmarkCaseView.as_view(), name='case-summary'),
     path('<str:slug_or_id>/metadata', CaseMetadataView.as_view(), name='case-metadata'),
     path('<str:slug_or_id>/citations', CaseCitationsView.as_view(), name='case-citations'),

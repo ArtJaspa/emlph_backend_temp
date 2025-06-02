@@ -27,6 +27,7 @@ class UserSerializer(UserSerializer):
     class Meta:
         model = User
         fields = ('id', 'email', 'first_name', 'last_name', 'occupation', 'company','is_active','is_staff','is_superuser','last_login')
+        ref_name = 'AccountsUserSerializer'
 
 
 

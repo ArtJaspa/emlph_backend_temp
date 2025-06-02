@@ -103,7 +103,6 @@ class UsersView(APIView):
         serializer = UserSerializer(paginated_users, many=True)
         return paginator.get_paginated_response(serializer.data)
 
-
 class SMEView(APIView):
     pagination_class = UsersPagination
     def get(self, request):
@@ -113,14 +112,11 @@ class SMEView(APIView):
         serializer = UserSerializer(paginated_users, many=True)
         return paginator.get_paginated_response(serializer.data)
 
-
-
 class CurrentUserView(APIView):
     def get(self, request):
         user = request.user
         serializer = CurrentUserSerializer(user)
         return Response(serializer.data, status = status.HTTP_200_OK)
-
 
 class UsersStatsView(APIView):
     def get(self, request):
