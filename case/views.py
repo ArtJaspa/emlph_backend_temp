@@ -1,14 +1,11 @@
-from config.permissions import IsStaffUser
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.decorators import api_view
-from rest_framework.permissions import IsAdminUser
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
-from xml.etree import ElementTree as ET
 from rest_framework.serializers import ModelSerializer
-from case.models import (Case, PracticeArea, RecentlyOpenedCase, CaseCitation)
+from case.models import (Case, PracticeArea, RecentlyOpenedCase, CaseCitation, Keyword)
 from task.models import Task
 from case.serializers import (CaseMetadataSerializer, CaseCitationsSerializer, ExternalPrecedingCaseSerializer, RecentlyOpenedCasesSerializer, CaseContentSerializer, MostSearchedCaseSerializer, CitationAnalysisSerializer)
 from task.serializers import TaskSerializer
@@ -342,6 +339,26 @@ class CitationAnalysisView(APIView):
 
         return round(normalized_score, 1)
 
+class KeywordsView(APIView):
+    def get(self, request):
+        q = request.GET.get('q')
+        if q:
+            # Start with matches
+            startswith_qs = Keyword.objects.filter(text__istartswith=q).values_list('text', flat=True)
+
+            contains_qs = Keyword.objects.filter(
+                text__icontains=q
+            ).exclude(
+                text__istartswith=q
+            ).values_list('text', flat=True)
+
+            keywords = list(startswith_qs[:10]) + list(contains_qs[:10])
+            return Response(keywords, status=status.HTTP_200_OK)
+
+        keywords = Keyword.objects.all().values_list('text', flat=True)
+        return Response(keywords, status=status.HTTP_200_OK)
+
+
 
 @api_view(['GET'])
 def get_total_cases(request):
@@ -351,7 +368,6 @@ def get_total_cases(request):
 @api_view(['GET'])
 def get_ponentes(request):
     ponentes = Case.objects.exclude(ponente__isnull=True).values_list('ponente', flat=True).distinct()
-
     return Response(ponentes, status=status.HTTP_200_OK)
 
 #Create a new ref tag in xml to mark it as citation but empty href only
@@ -403,6 +419,10 @@ def update_citation_ref(request, case_id):
     treatment = request.data.get('treatment')
     citation_type = request.data.get('type')
 
+    current_case = get_object_or_404(Case, pk=case_id)
+    xml_handler = CaseXMLHandler(current_case)
+
+
     if not target_text:
         return Response({'error': '"target_text" is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -415,6 +435,11 @@ def update_citation_ref(request, case_id):
             update_kwargs['new_href'] = str(target_case.pk)
         except Case.DoesNotExist:
             return Response({'error': 'Target case not found.'}, status=status.HTTP_404_NOT_FOUND)
+    else:
+        xml_handler.unlink_ref(target_text)
+        current_case.raw_xml = xml_handler.get_updated_xml()
+        current_case.save()
+        return Response({'success': True}, status=status.HTTP_200_OK)
 
     if treatment:
         update_kwargs['treatment'] = treatment
@@ -422,15 +447,13 @@ def update_citation_ref(request, case_id):
     if citation_type:
         update_kwargs['citation_type'] = citation_type
 
-    current_case = get_object_or_404(Case, pk=case_id)
-    xml_handler = CaseXMLHandler(current_case)
-
     if xml_handler.update_ref(**update_kwargs):
         current_case.raw_xml = xml_handler.get_updated_xml()
         current_case.save()
         return Response({'success': True}, status=status.HTTP_200_OK)
 
     return Response({'error': 'Failed to update citation.'}, status=status.HTTP_400_BAD_REQUEST)
+
 
 def update_case_field(request, case_id, field_name, field_label=None, request_key=None):
     key = request_key or field_name

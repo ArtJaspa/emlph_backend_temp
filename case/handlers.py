@@ -3,9 +3,8 @@ from lxml import etree as ET
 from .helpers import convert_xml_to_html
 # from case.utils import determine_citation_type
 from case.helpers import wrap_text_with_ref
-from .models import Case, CaseCitation
-from typing import List, Optional
-
+from .models import Case
+from typing import List
 class CaseXMLHandler:
     def __init__(self, case:Case):
         self.ns = {'phillaw': 'redphil/resources/schema'}
@@ -120,6 +119,27 @@ class CaseXMLHandler:
                     print(f"Error handling CaseCitation: {e}")
 
                 updated = True
+
+        return updated
+
+    def unlink_ref(self, ref_text=None, dummy_href="#"):
+        from case.models import CaseCitation
+        refs = self.root.findall('.//phillaw:ref', namespaces=self.ns)
+        updated = False
+
+        for ref in refs:
+            if ref_text and ref.text and ref.text.strip() != ref_text.strip():
+                continue
+
+            citation_id = ref.get('citation-id')
+            if citation_id:
+                CaseCitation.objects.filter(pk=citation_id).delete()
+                ref.attrib.pop('citation-id', None)
+
+            ref.attrib.pop('doc-id', None)
+            ref.set('href', dummy_href)
+
+            updated = True
 
         return updated
 

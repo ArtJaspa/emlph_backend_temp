@@ -1,17 +1,22 @@
 import os
-from django.core.management.base import BaseCommand
-import xml.etree.ElementTree as ET
 from datetime import date, datetime
-from case.models import Case
+from django.core.management.base import BaseCommand
+from tqdm import tqdm
+from case.models import Case, Keyword, CaseSummary
+from openpyxl import Workbook
+import xml.etree.ElementTree as ET
+
 
 class Command(BaseCommand):
     help = 'Import all XML case files from a directory'
 
     def add_arguments(self, parser):
         parser.add_argument('directory_path', type=str, help='Path to the directory containing XML files')
+        parser.add_argument('--dry-run', action='store_true', help='Run without saving anything to the database')
 
     def handle(self, *args, **options):
         directory_path = options['directory_path']
+        dry_run = options['dry_run']
 
         if not os.path.isdir(directory_path):
             self.stderr.write(self.style.ERROR(f"'{directory_path}' is not a valid directory."))
@@ -23,98 +28,160 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING("No XML files found in the directory."))
             return
 
-        for file_name in xml_files:
+        results = []
+
+        self.stdout.write(self.style.NOTICE(f"📂 Found {len(xml_files)} XML files. Starting import...\n"))
+
+        for file_name in tqdm(xml_files, desc="Importing cases"):
             file_path = os.path.join(directory_path, file_name)
             try:
                 with open(file_path, 'r', encoding='utf-8') as f:
                     xml_content = f.read()
-                    case = migrate_case_from_xml(xml_content)
-                    case.save()
-                    self.stdout.write(self.style.SUCCESS(f"✅ Imported '{file_name}' as case: {case.primary_title}"))
+                    case, keywords, summary = migrate_case_from_xml(xml_content, dry_run)
+
+                    decision_date = case.decision_date
+                    if isinstance(decision_date, str):
+                        try:
+                            decision_date = datetime.fromisoformat(decision_date).date()
+                        except ValueError:
+                            decision_date = None
+
+                    results.append({
+                        "File Name": file_name,
+                        "Title": case.primary_title,
+                        "Case Number": case.primary_case_number,
+                        "Date": decision_date.strftime('%Y-%m-%d') if decision_date else '',
+                        "Status": "✅ Success" if not dry_run else "🟡 Dry Run",
+                        "Error": "",
+                        "Keywords": '\n'.join(f'-{kw.strip()}' for kw in keywords),
+                        "Summary": summary[:500] + '...' if len(summary) > 500 else summary
+                    })
+
             except Exception as e:
+                results.append({
+                    "File Name": file_name,
+                    "Title": "",
+                    "Case Number": "",
+                    "Date": "",
+                    "Status": "❌ Failed",
+                    "Error": str(e),
+                    "Keywords": "",
+                    "Summary": ""
+                })
                 self.stderr.write(self.style.ERROR(f"❌ Failed to import '{file_name}': {e}"))
 
-def migrate_case_from_xml(xml_content):
+        self.stdout.write(self.style.SUCCESS(f"\n✅ Finished importing {len(xml_files)} files.\n"))
+        self._generate_excel_report(results)
+
+    def _generate_excel_report(self, data):
+        report_name = f"case_import_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Import Results"
+
+        headers = ["File Name", "Title", "Case Number", "Date", "Status", "Error", "Keywords", "Summary"]
+        ws.append(headers)
+
+        for item in data:
+            ws.append([
+                item.get("File Name"),
+                item.get("Title"),
+                item.get("Case Number"),
+                item.get("Date"),
+                item.get("Status"),
+                item.get("Error"),
+                item.get("Keywords", ""),
+                item.get("Summary", "")
+            ])
+
+        wb.save(report_name)
+        self.stdout.write(self.style.SUCCESS(f"📄 Report saved as '{report_name}'"))
+
+def migrate_case_from_xml(xml_content, dry_run=False):
     ns = {'phillaw': 'redphil/resources/schema'}
-    root = ET.fromstring(xml_content)
+    try:
+        root = ET.fromstring(xml_content)
+    except ET.ParseError as e:
+        raise ValueError(f"Invalid XML content: {e}")
 
-    judgment = root.find('phillaw:judgment', ns)
-    judgment_body = judgment.find('phillaw:judgmentBody', ns)
-    meta = judgment.find('phillaw:meta', ns)
+    judgment = root.find('.//phillaw:judgment', ns)
+    if judgment is None:
+        raise ValueError("Missing <judgment>")
 
-    # Reverse the order: move judgmentBody before meta
-    if judgment_body is not None and meta is not None:
-        judgment.remove(judgment_body)
-        judgment.remove(meta)
-        judgment.insert(0, judgment_body)
-        judgment.insert(1, meta)
+    def safe_find(path):
+        return judgment.find(f'.//phillaw:{path}', ns)
 
-    decision = judgment_body.find('phillaw:decision', ns)
-    level = decision.find('phillaw:level', ns)
-    content = level.find('phillaw:content', ns)
-    citation = content.find('phillaw:citation', ns)
-    judge = content.find('phillaw:judge',ns)
-    court = content.find('phillaw:court',ns)
-    primary_title = content.find('phillaw:caseTitle',ns)
+    def safe_text(path):
+        el = safe_find(path)
+        return ''.join(el.itertext()).strip() if el is not None else None
 
+    case_id = judgment.attrib.get('name')
+    if not case_id:
+        raise ValueError("Missing judgment 'name' attribute")
 
+    if not dry_run and Case.objects.filter(id=case_id).exists():
+        raise ValueError(f"Case with ID '{case_id}' already exists.")
 
-    decision_date = None
-    primary_gr = ''
-        # Debugging info
-    if judgment_body is None:
-        print("DEBUG: judgment_body is None")
-    if judge is None:
-        print("DEBUG: judge is None")
-    if court is None:
-        print("DEBUG: court is None")
-
-
-    if citation is not None:
-        for elem in citation.iter():
-            tag = elem.tag.split('}')[-1]  # Removes namespace
-            if tag == 'ref':
-                primary_gr = ''.join(elem.itertext()).strip().translate(str.maketrans('', '', '[,]'))
-            if tag == 'date':
-                decision_date = elem.attrib.get('date')
-    if decision_date is None:
-        print('NO DECISION DATE')
+    decision_date_el = safe_find('date')
+    decision_date_str = decision_date_el.attrib.get('date') if decision_date_el is not None else str(date.today())
+    try:
+        decision_date = datetime.fromisoformat(decision_date_str).date()
+    except ValueError:
         decision_date = date.today()
-    print("Raw decision date:", decision_date, "Type:", type(decision_date))
+
     case_data = {
-        'decision_date': parse_decision_date(decision_date),
-        'full_text': ''.join(f'{line.strip()} ' for line in judgment_body.itertext()).strip(),
-        'ponente': ''.join(judge.itertext()).strip() if judge is not None else None,
-        'division': ''.join(court.itertext()).strip() if court is not None else None,
-        'primary_title':''.join(primary_title.itertext()).strip(),
-        'primary_gr':primary_gr
+        'id': case_id,
+        'primary_case_number': safe_text('docNumber'),
+        'primary_title': safe_text('docTitle'),
+        'decision_date': decision_date,
+        'full_text': safe_text('judgmentBody'),
+        'ponente': safe_text('ponente'),
+        'division': safe_text('division'),
+        'identification': safe_find('identification').attrib.get('source') if safe_find('identification') is not None else None,
+        'publication': safe_text('citation[@type="publication"]')
     }
 
+    if not all([case_data['primary_case_number'], case_data['primary_title'], case_data['decision_date'], case_data['full_text']]):
+        raise ValueError("Missing one or more required fields.")
 
     new_case = Case(
-        id=judgment.attrib['name'],
-        primary_case_number =case_data['primary_gr'],
-        primary_title = case_data['primary_title'],
-        decision_date=case_data['decision_date'] or date.today(),
+        id=case_data['id'],
+        primary_case_number=case_data['primary_case_number'],
+        primary_title=case_data['primary_title'],
+        decision_date=case_data['decision_date'],
         full_text=case_data['full_text'],
         ponente=case_data['ponente'],
         division=case_data['division'],
-        raw_xml = ET.tostring(root, encoding='unicode')
+        raw_xml=ET.tostring(root, encoding='unicode')
     )
+    if not dry_run:
+        new_case.save()
 
-    new_case.save()
-    return new_case
+    keywords = []
+    keyword_elements = judgment.findall('.//phillaw:keyword', ns)
+    for kw in keyword_elements:
+        text = kw.attrib.get('value') or kw.text
+        if text:
+            keywords.append(text.strip())
+            if not dry_run:
+                Keyword.objects.create(case=new_case, text=text.strip())
 
-def parse_decision_date(raw_date):
-    if isinstance(raw_date, date):  # already a date
-        return raw_date
-    try:
-        # Try ISO format first: "2023-05-01"
-        return datetime.strptime(raw_date, "%Y-%m-%d").date()
-    except ValueError:
-        try:
-            # Try full month format: "April 5, 2023"
-            return datetime.strptime(raw_date, "%B %d, %Y").date()
-        except ValueError:
-            # fallback
-            return date.today()
+    general_summary = ''
+    summary_el = safe_find('summary')
+    if summary_el is not None:
+        general_summary = ''.join(summary_el.itertext()).strip()
+        if not dry_run:
+            CaseSummary.objects.create(
+                case=new_case,
+                general=general_summary,
+                key_facts='',
+                legal_issues='',
+                decision='',
+                relevant_principles='',
+                implications=''
+            )
+
+    if not dry_run:
+        new_case.save()
+
+    return new_case, keywords, general_summary

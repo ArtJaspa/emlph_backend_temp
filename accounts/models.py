@@ -18,6 +18,7 @@ class User(AbstractUser):
     company = models.CharField(max_length=255, null=True, blank=True)
     username = models.CharField(max_length=255, null=True, blank=True, unique=True)
     last_activity = models.DateTimeField(null=True, blank=True)
+    profile_image = models.ImageField(upload_to="profiles/", null=True, blank=True)
 
 
 

@@ -20,7 +20,8 @@ from pprint import pprint
 
 from .serializers import (
     CurrentUserSerializer,
-    UserSerializer
+    UserSerializer,
+    EditProfileSerializer
 )
 
 from .models import (
@@ -111,6 +112,18 @@ class SMEView(APIView):
         paginated_users = paginator.paginate_queryset(queryset,request)
         serializer = UserSerializer(paginated_users, many=True)
         return paginator.get_paginated_response(serializer.data)
+
+
+class EditProfileView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request):
+        user = request.user
+        serializer = EditProfileSerializer(user, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({"message": "Profile updated successfully", "user": serializer.data})
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 class CurrentUserView(APIView):
     def get(self, request):

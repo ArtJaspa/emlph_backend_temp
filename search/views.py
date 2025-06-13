@@ -1,9 +1,7 @@
-from django.shortcuts import render
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from drf_yasg.utils import swagger_auto_schema
-from drf_yasg import openapi
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, SearchHeadline
 from django.db.models.expressions import RawSQL
 
@@ -57,7 +55,6 @@ class SearchView(APIView):
             )
 
 
-        #raw sql to count hit counts of word
         word_hit_sql = """
             (length(lower(full_text)) - length(replace(lower(full_text), lower(%s), ''))) / length(%s)
         """
@@ -69,6 +66,7 @@ class SearchView(APIView):
 
 
         cases_results =Case.objects.annotate(rank=SearchRank(search_vector, search_query)).annotate(headline = search_headline,
+
          hit_count=RawSQL(word_hit_sql, (query, query))
         ).filter(rank__gte = 0.001).order_by(sort_by)
 

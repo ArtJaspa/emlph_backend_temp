@@ -1,5 +1,4 @@
 from collections import defaultdict
-from datetime import datetime
 from django.db.models import Count, Q
 from django.db.models.functions import TruncDay, TruncWeek, TruncMonth, TruncYear
 from django.utils.timezone import now

@@ -20,7 +20,8 @@ from .views import (
     PracticeAreaView,
     BookmarkCaseView,
     MostSearchedCaseView,
-    CitationAnalysisView
+    CitationAnalysisView,
+    KeywordsView
 )
 from highlight.views import HighlightsView
 
@@ -33,8 +34,8 @@ urlpatterns = [
     path('annotations', MyAnnotationsView.as_view()),
     path('bookmarked', BookmarkCaseView.as_view()),
     path('most-searched', MostSearchedCaseView.as_view()),
-    # path('my-tasks', MyTasksView.as_view()),
-    # path('task/<int:task_id>', TaskView.as_view()),
+    path('keywords', KeywordsView.as_view()),
+
     path('<str:slug_or_id>', CaseView.as_view(), name='case-detail'),
     path('<str:case_id>/summary', CaseSummaryView.as_view(), name='case-summary'),
     path('<str:case_id>/citation-analysis', CitationAnalysisView.as_view(), name='case-citation-analysis'),

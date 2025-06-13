@@ -1,8 +1,6 @@
-from django.shortcuts import render
 from django.shortcuts import get_object_or_404
 from django.utils.timezone import now
-from django.conf import settings
-from django.db.models import Count, Q, Sum, Avg, F, Value, CharField,Case, When, BooleanField, ExpressionWrapper,DateTimeField
+from django.db.models import Count, Q, Sum, Avg, F, Value, CharField,Case
 from django.db.models.functions import Concat
 
 
@@ -77,6 +75,16 @@ class TaskView(APIView):
 class PullCaseView(APIView):
     permission_classes = [IsStaffUser]
     def post(self, request):
+        existing_task = Task.objects.filter(
+            assigned_to=request.user,
+            status__in=['processing', 'assigned']
+        ).first()
+
+        if existing_task:
+            return Response(
+                {'detail': 'You already have a task in processing or assigned status.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         random_case = Case.objects.filter(is_assigned = False).first()
         if not random_case:
             return Response({'detail': 'No unassigned cases left.'}, status=status.HTTP_404_NOT_FOUND)
@@ -94,7 +102,6 @@ class TaskStatusView(APIView):
         task = get_object_or_404(Task, id=id)
         overview = task.get_status_overview()
         return Response(overview, status=status.HTTP_200_OK)
-
 
 class ProductivityView(APIView):
     def get(self, request):

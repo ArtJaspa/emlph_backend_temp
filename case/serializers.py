@@ -85,3 +85,4 @@ class CitationAnalysisSerializer(Serializer):
     key_metrics = DictField()
     recent_negative_treatment = ListField()
     summary = CharField()
+

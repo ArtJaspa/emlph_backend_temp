@@ -3,17 +3,10 @@ from django.core.exceptions import ValidationError
 from django.conf import settings
 import uuid
 from django.utils.text import slugify
-from datetime import datetime, timedelta
-from django.utils import timezone
 
 USER = settings.AUTH_USER_MODEL
 
-class CaseSummary(models.Model):
-    key_facts = models.TextField()
-    legal_issues = models.TextField()
-    decision = models.TextField()
-    relevant_principles = models.TextField()
-    implications = models.TextField()
+
 class PracticeArea(models.Model):
     name = models.CharField(max_length=100)
     def __str__(self):
@@ -23,6 +16,8 @@ class Case(models.Model):
     id = models.CharField(primary_key=True, max_length=50, editable=False)
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, null=True)
     slug = models.CharField(max_length=255, null=True, blank=True,  unique=True)
+    publication = models.CharField(max_length=100, null=True, blank=True)
+    identification = models.CharField(max_length=100, null=True, blank=True)
     primary_title = models.TextField()
     primary_case_number = models.CharField(max_length=255)
     decision_date = models.DateField()
@@ -32,7 +27,7 @@ class Case(models.Model):
     practice_areas = models.ManyToManyField(PracticeArea, blank=True)
     motion = models.CharField(max_length=500, null=True, blank=True)
     opinion = models.CharField(max_length=100, null=True, blank=True)
-    summary = models.OneToOneField(CaseSummary, null=True, blank=True, on_delete=models.CASCADE)
+
     preceding_case = models.OneToOneField(
         'self',
         on_delete=models.SET_NULL,
@@ -57,6 +52,9 @@ class Case(models.Model):
     is_linked = models.BooleanField(default=False) #tells if case is already scanned to auto link
     is_assigned = models.BooleanField(default=False)
 
+    migrated_at = models.DateField(auto_now_add=True)
+    updated_at = models.DateField(auto_now=True)
+
     def save(self, *args, **kwargs):
         if not self.slug and self.primary_case_number and self.decision_date:
             date_str = self.decision_date.strftime('%B-%d-%Y')
@@ -65,8 +63,7 @@ class Case(models.Model):
         super().save(*args, **kwargs)
 
     def clean(self):
-        super().clean()  # Call parent clean method
-        # Check if the combination of primary_number and decision_date already exists
+        super().clean() # Call parent clean method
         if Case.objects.filter(primary_case_number=self.primary_case_number, decision_date=self.decision_date).exclude(id=self.id).exists():
             raise ValidationError(
                 {'primary_number': f"A case with the GR Number {self.primary_case_number} and Decision Date {self.decision_date} already exists."}
@@ -95,6 +92,7 @@ class CaseCitation(models.Model):
     )
     citation_type = models.CharField(max_length=50, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    ref_text = models.CharField(max_length=100, null=True, blank=True)
 
     class Meta:
         unique_together = ('citing_case', 'cited_case')
@@ -119,3 +117,13 @@ class ExternalPrecedingCase(models.Model):
 class Keyword(models.Model):
     text = models.CharField(max_length=500)
     case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name="keywords")
+
+
+class CaseSummary(models.Model):
+    general = models.TextField(null=True)
+    key_facts = models.TextField()
+    legal_issues = models.TextField()
+    decision = models.TextField()
+    relevant_principles = models.TextField()
+    implications = models.TextField()
+    case = models.OneToOneField(Case, on_delete=models.CASCADE, related_name="summary")

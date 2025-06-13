@@ -126,3 +126,78 @@ def is_within_citation(elem):
     if grandparent is not None and grandparent.tag.endswith('citation'):
         return True
     return False
+
+
+
+# def convert_xml_to_html(elem, ns=None, note_eid=None):
+#     tag = elem.tag.split('}')[-1]  # local tag name
+
+#     # Recursively convert children and collect content parts
+#     parts = []
+#     for child in elem:
+#         parts.append(convert_xml_to_html(child, ns=ns, note_eid=note_eid))
+#         if child.tail:
+#             parts.append(child.tail)
+#     content = (elem.text or '') + ''.join(parts)
+
+#     # Helper to build attributes string from dict
+#     def build_attrs(attrs):
+#         return ' '.join(f'{k}="{v}"' for k, v in attrs.items() if v)
+
+#     # Handler functions for complex tags
+#     def handle_citation(e):
+#         has_date_tag = any(d.tag.split('}')[-1] == 'date' for d in e.iter())
+#         class_name = 'main-case-number' if has_date_tag else ''
+#         return f"<div class='case-number {class_name}'><strong>{content}</strong></div>"
+
+#     def handle_noteref(e):
+#         href = e.attrib.get('href', '#')
+#         note_eid = href.lstrip('#')
+#         return f'<a href="{href}" id="ref{note_eid}" class="note-ref" data-note-eid="{note_eid}">{content}</a>'
+
+#     def handle_ref(e):
+#         # placeholder for actual logic to detect if inside citation
+#         def is_within_citation(e):
+#             return False
+
+#         if is_within_citation(e):
+#             return content
+
+#         attrs = {
+#             'href': e.attrib.get('href', '#'),
+#             'data-treatment': e.attrib.get('treatment', ''),
+#             'data-title': e.attrib.get('title', ''),
+#             'data-gr-number': e.attrib.get('gr_number', ''),
+#             'data-decision-date': e.attrib.get('decision_date', ''),
+#             'data-ponente': e.attrib.get('ponente', ''),
+#             'data-citation-type': e.attrib.get('type', '')
+#         }
+#         attr_str = build_attrs(attrs)
+#         return f'<a class="citation" {attr_str} target="_blank" rel="noopener noreferrer">{content}</a>'
+
+#     # Map tag names to either HTML tag strings or handler functions
+#     tag_map = {
+#         'caseTitle': lambda e: f"<h1 class='case-title'>{content}</h1>",
+#         'caseNumber': lambda e: f"<p class='phil-no'>{content}</p>",
+#         'judge': lambda e: f"<h3 class='judge'>{content}</h3>",
+#         'court': lambda e: f"<div class='court'><strong>{content}</strong></div>",
+#         'citation': handle_citation,
+#         'p': lambda e: f"<p>{content}</p>",
+#         'heading': lambda e: f"<h2>{content}</h2>",
+#         'noteRef': handle_noteref,
+#         'ref': handle_ref,
+#         'sup': lambda e: f"<sup>{content}</sup>",  # Simplified sup without parent search
+#         'i': lambda e: f"<i>{content}</i>",
+#         'b': lambda e: f"<b>{content}</b>",
+#         'ol': lambda e: f"<ol>{content}</ol>",
+#         'ul': lambda e: f"<ul>{content}</ul>",
+#         'li': lambda e: f"<li>{content}</li>",
+#         'table': lambda e: f"<table>{content}</table>",
+#         'tr': lambda e: f"<tr>{content}</tr>",
+#         'td': lambda e: f"<td>{content}</td>",
+#         'th': lambda e: f"<th>{content}</th>",
+#         'img': lambda e: '',  # ignoring images
+#     }
+
+#     handler = tag_map.get(tag, lambda e: content.strip())
+#     return handler(elem)

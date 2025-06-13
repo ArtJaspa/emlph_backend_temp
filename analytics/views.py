@@ -1,4 +1,3 @@
-from django.shortcuts import render
 from rest_framework.views import APIView
 from .utils import get_signup_metrics, get_highlight_and_note_metrics
 from rest_framework import status

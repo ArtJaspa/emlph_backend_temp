@@ -99,13 +99,14 @@ SIMPLE_JWT = {
 
 DJOSER = {
     'PASSWORD_RESET_CONFIRM_URL': 'password/reset/confirm/{uid}/{token}',
-    'LOGIN FIELD' : 'email',
+    'LOGIN_FIELD' : 'email',
     "PERMISSIONS": {
         "user_create": ["rest_framework.permissions.AllowAny"],
          "user_list": ["rest_framework.permissions.IsAdminUser"],
     },
     'SERIALIZERS':{
     "user": "accounts.serializers.UserSerializer",
+    "current_user": "accounts.serializers.UserSerializer",
     "user_create": "accounts.serializers.UserCreateSerializer",
 # "user_create":"accounts.serializers.UserCreateSerializer"
     }

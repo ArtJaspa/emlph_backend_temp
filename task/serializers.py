@@ -1,11 +1,11 @@
-from rest_framework.serializers import ModelSerializer, SerializerMethodField, Serializer, CharField, EmailField, IntegerField, DurationField, BooleanField
-from case.serializers import CaseContentSerializer
+from rest_framework.serializers import ModelSerializer, SerializerMethodField, Serializer, CharField, EmailField, IntegerField, BooleanField
+from case.serializers import CaseContentSerializer, CaseMetadataSerializer
 from .models import Task
 from accounts.serializers import UserSerializer
 
 
 class TaskSerializer(ModelSerializer):
-    case = CaseContentSerializer()
+    case = CaseMetadataSerializer()
     processing_time = SerializerMethodField(read_only=True)
     start_time = SerializerMethodField()
     end_time = SerializerMethodField()

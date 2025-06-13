@@ -1,6 +1,4 @@
-from django.shortcuts import render
 from .models import Highlight
-import time
 from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.response import Response

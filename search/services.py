@@ -1,6 +1,4 @@
 # services.py
-import time
-from django.utils import timezone
 from django.db.models import F
 from .models import SearchLog, PopularSearch
 

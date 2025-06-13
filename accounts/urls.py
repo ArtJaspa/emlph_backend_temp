@@ -10,7 +10,8 @@ from .views import (
     SMEView,
     UserUpdateView,
     UserDeactivateView,
-    UserActivateView
+    UserActivateView,
+    EditProfileView
 
 )
 
@@ -23,6 +24,7 @@ urlpatterns = [
     path('logout', LogoutView.as_view()),
     path('stats', UsersStatsView.as_view()),
     path('get-users/', UsersView.as_view()),
+    path('edit-profile/', EditProfileView.as_view()),
     path('update-user/<int:user_id>',UserUpdateView.as_view()),
     path('deactivate-user/<int:user_id>',UserDeactivateView.as_view()),
     path('activate-user/<int:user_id>',UserActivateView.as_view()),
