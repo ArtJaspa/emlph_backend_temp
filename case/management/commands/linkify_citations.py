@@ -46,7 +46,7 @@ def linkify_case_citations(case:Case):
             if case_found.ponente is not None:
                 c.set('ponente', case_found.ponente)
             c.set('decision_date', str(case_found.decision_date))
-            c.set('treatment', 'cited')
+
             citation = CaseCitation.objects.create(
                 cited_case = case_found,
                 citing_case = case,
@@ -54,9 +54,10 @@ def linkify_case_citations(case:Case):
                 citation_type = 'case'
             )
             c.set('citation-id', str(citation.pk))
-            print(f"{case_found} cited by {case}")
+
 
             updated = True
+            c.set('treatment', 'cited')
         c.set('type', determine_citation_type(text))
     return handler.get_updated_xml(),updated
 

@@ -54,13 +54,16 @@ class CaseXMLHandler:
         except AttributeError:
             return None
 
-    def update_ref(self, ref_text=None, new_href=None, doc_id=None, treatment=None, citation_type=None):
+    def update_ref(self, ref_text=None, new_href=None, doc_id=None, treatment=None, citation_type=None, title=None, primary_case_number=None, decision_date=None, ponente=None):
+        print('CASENUJMBER', primary_case_number)
         """
         Find <ref> tags and update attributes. Optionally filter by inner text (ref_text).
         Sync changes with CaseCitation model. Create a new one if citation-id or doc-id is missing.
         """
-        refs = self.root.findall('.//phillaw:ref', namespaces=self.ns)
+        refs = self.root.xpath('.//phillaw:ref[not(ancestor::phillaw:note)]', namespaces=self.ns)
         updated = False
+
+
 
         for ref in refs:
             if ref_text and ref.text and ref.text.strip() != ref_text.strip():
@@ -69,6 +72,7 @@ class CaseXMLHandler:
             citation_id = ref.get('citation-id')
             prev_doc_id = ref.get('doc-id')
             prev_treatment = ref.get('treatment')
+
             ref_updated = False
 
             # Update XML attributes
@@ -78,6 +82,12 @@ class CaseXMLHandler:
 
             if doc_id and (prev_doc_id != doc_id):
                 ref.set('doc-id', doc_id)
+                ref.set('title', title)
+                ref.set('decision_date', decision_date)
+                ref.set('primary_case_number', primary_case_number)
+                ref.set('ponente', ponente)
+                ref.set('treatment', treatment or 'cited')
+
                 ref_updated = True
 
             if treatment and treatment != prev_treatment:
@@ -121,6 +131,41 @@ class CaseXMLHandler:
                 updated = True
 
         return updated
+    def remove_ref_tags(self, ref_text=None):
+        """
+        Removes all <ref> tags while preserving their text and tail.
+        Does not add any new tags like <text>.
+        """
+        refs = self.root.findall('.//phillaw:ref', namespaces=self.ns)
+
+        for ref in refs:
+            if ref_text and (ref.text or '').strip() != ref_text.strip():
+                continue
+
+            parent = ref.getparent()
+            index = parent.index(ref)
+
+            # Handle ref.text
+            if ref.text:
+                # Add the text to the previous element's tail or to parent.text if it's the first child
+                if index > 0:
+                    prev = parent[index - 1]
+                    prev.tail = (prev.tail or '') + ref.text
+                else:
+                    parent.text = (parent.text or '') + ref.text
+
+            # Handle ref.tail
+            if ref.tail:
+                # Append tail to the previous element if possible
+                if index > 0:
+                    prev = parent[index - 1]
+                    prev.tail = (prev.tail or '') + ref.tail
+                else:
+                    parent.text = (parent.text or '') + ref.tail
+
+            parent.remove(ref)
+
+
 
     def unlink_ref(self, ref_text=None, dummy_href="#"):
         from case.models import CaseCitation
@@ -146,23 +191,21 @@ class CaseXMLHandler:
 
     def create_new_ref(self, target_text, href="dummy"):
         wrap_text_with_ref(self.root, target_text, href)
-
     def get_citations(self):
-        citations = []
-        refs = self.root.findall('.//phillaw:ref',self.ns)
-        ref_texts = set()
-        for ref in refs:
-            text = ''.join(ref.itertext()).strip()
-            href = ref.attrib.get('href', 'dummy')
-            treatment = ref.attrib.get('treatment', '')
-            doc_id = ref.attrib.get('doc-id', '')
-            citation_type = ref.attrib.get('type', '')
-            ref_data = {"text": text, "href": href, "treatment": treatment, "doc_id": doc_id, "type": citation_type}
-
-            if text not in ref_texts:
-                ref_texts.add(text)
-                citations.append(ref_data)
-        return citations
+            citations = []
+            refs = self.root.xpath('.//phillaw:ref[not(ancestor::phillaw:note)]', namespaces=self.ns)
+            ref_texts = set()
+            for ref in refs:
+                text = ''.join(ref.itertext()).strip()
+                href = ref.attrib.get('href', 'dummy')
+                treatment = ref.attrib.get('treatment', '')
+                doc_id = ref.attrib.get('doc-id', '')
+                citation_type = ref.attrib.get('type', '')
+                ref_data = {"text": text, "href": href, "treatment": treatment, "doc_id": doc_id, "type": citation_type}
+                if text not in ref_texts:
+                    ref_texts.add(text)
+                    citations.append(ref_data)
+            return citations
 
     def to_html(self):
         if self.root is None:

@@ -11,7 +11,8 @@ from .views import (
     UserUpdateView,
     UserDeactivateView,
     UserActivateView,
-    EditProfileView
+    EditProfileView,
+    VerifyAdminView
 
 )
 
@@ -20,6 +21,7 @@ urlpatterns = [
     path('login', CustomTokenObtainPairView.as_view()),
     path('refresh', CustomTokenRefreshView.as_view()),
     path('verify', CustomTokenVerifyView.as_view()),
+    path('verify-admin', VerifyAdminView.as_view()),
     path('me', CurrentUserView.as_view()),
     path('logout', LogoutView.as_view()),
     path('stats', UsersStatsView.as_view()),

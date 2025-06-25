@@ -12,6 +12,7 @@ if path.isfile(dotenv_file):
     dotenv.load_dotenv(dotenv_file)
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = 'django-insecure-fu((!8w#8vy0dw$j2t9_77_p2ivcwo$093lx@x)y)ry0@-7lxd'
 
@@ -26,6 +27,9 @@ ALLOWED_HOSTS = [
     '10.160.179.195',
     '10.160.150.165',
     '10.160.150.167',
+    '10.160.150.172',
+    "10.160.153.135",
+    '10.160.153.164'
 ]
 
 INSTALLED_APPS = [
@@ -68,8 +72,11 @@ ROOT_URLCONF = 'config.urls'
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     "http://10.160.153.3:3000",
+    "http://10.160.153.135:3000",
     "http://127.0.0.1:3000",
-    "http://localhost:3000"
+    "http://localhost:3000",
+    "http://10.160.150.172:3000",
+
 ]
 
 
@@ -103,36 +110,48 @@ DJOSER = {
     "PERMISSIONS": {
         "user_create": ["rest_framework.permissions.AllowAny"],
          "user_list": ["rest_framework.permissions.IsAdminUser"],
+         "activation": ["rest_framework.permissions.AllowAny"]
     },
     'SERIALIZERS':{
     "user": "accounts.serializers.UserSerializer",
     "current_user": "accounts.serializers.UserSerializer",
     "user_create": "accounts.serializers.UserCreateSerializer",
 # "user_create":"accounts.serializers.UserCreateSerializer"
-    }
-    # 'ACTIVATION_URL': 'activate/{uid}/{token}',
-    # 'SEND_ACTIVATION_EMAIL': True,
+    },
+    'ACTIVATION_URL': 'activate/{uid}/{token}',
+    'SEND_ACTIVATION_EMAIL': True,
+    'EMAIL': {
+        'activation': 'accounts.email.CustomActivationEmail',
+    },
 
 }
 
 
-
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.gmail.com'  # Example for Gmail
-EMAIL_PORT = 587  # For Gmail and most SMTP servers
+# Looking to send emails in production? Check out our Email API/SMTP product!
+EMAIL_HOST = 'sandbox.smtp.mailtrap.io'
+EMAIL_HOST_USER = 'b5446229f719b2'
+EMAIL_HOST_PASSWORD = 'c160477df38a7f'
+EMAIL_PORT = '2525'
 EMAIL_USE_TLS = True
-EMAIL_USE_SSL = False
-EMAIL_HOST_USER = 'empowerlawph@gmail.com'
-EMAIL_HOST_PASSWORD = 'tzqi qvnz jsks xeox'
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+# EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# EMAIL_HOST = 'smtp.gmail.com'
+# EMAIL_PORT = 587
+# EMAIL_USE_TLS = True
+# EMAIL_USE_SSL = False
+# EMAIL_HOST_USER = 'empowerlawph8@gmail.com'
+# EMAIL_HOST_PASSWORD = 'yarb dxnv tfjj jmig'
 
-DEFAULT_FROM_EMAIL = 'empowerlawph@innodata.com'
+# DEFAULT_FROM_EMAIL = 'empowerlawph@innodata.com'
+DEFAULT_FROM_EMAIL = 'no-reply@example.com'
 SITE_NAME = 'EmpowerLawPH'
 DOMAIN = '127.0.0.1:3000'
 
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-     'rest_framework_simplejwt.authentication.JWTAuthentication',
+    #  'accounts.auth.CookieJWTAuthentication',
+    'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated'

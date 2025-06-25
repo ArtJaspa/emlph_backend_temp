@@ -55,6 +55,12 @@ class TaskView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def get(self, request,id=None):
+        if request.user.is_superuser:
+            tasks = Task.objects.all()
+            paginator = self.pagination_class()
+            paginated_queryset = paginator.paginate_queryset(tasks, request)
+            serializer = TaskSerializer(paginated_queryset, many=True)
+            return paginator.get_paginated_response(serializer.data)
 
         if id:
             task = get_object_or_404(Task, id=id)
@@ -96,13 +102,11 @@ class PullCaseView(APIView):
         random_case.save()
         serializer = TaskSerializer(task)
         return Response(serializer.data, status=status.HTTP_200_OK)
-
 class TaskStatusView(APIView):
     def get(self, request, id):
         task = get_object_or_404(Task, id=id)
         overview = task.get_status_overview()
         return Response(overview, status=status.HTTP_200_OK)
-
 class ProductivityView(APIView):
     def get(self, request):
         ONLINE_THRESHOLD = timedelta(minutes=5)

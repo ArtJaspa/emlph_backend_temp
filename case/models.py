@@ -94,8 +94,8 @@ class CaseCitation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     ref_text = models.CharField(max_length=100, null=True, blank=True)
 
-    class Meta:
-        unique_together = ('citing_case', 'cited_case')
+    # class Meta:
+    #     unique_together = ('citing_case', 'cited_case')
 
 class RecentlyOpenedCase(models.Model):
     user = models.ForeignKey(USER, on_delete=models.CASCADE)

@@ -5,9 +5,9 @@ from rest_framework.decorators import api_view
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.serializers import ModelSerializer
-from case.models import (Case, PracticeArea, RecentlyOpenedCase, CaseCitation, Keyword)
+from case.models import (Case, PracticeArea, RecentlyOpenedCase, CaseCitation, Keyword, CaseSummary)
 from task.models import Task
-from case.serializers import (CaseMetadataSerializer, CaseCitationsSerializer, ExternalPrecedingCaseSerializer, RecentlyOpenedCasesSerializer, CaseContentSerializer, MostSearchedCaseSerializer, CitationAnalysisSerializer)
+from case.serializers import (CaseMetadataSerializer, CaseCitationsSerializer, ExternalPrecedingCaseSerializer, RecentlyOpenedCasesSerializer, CaseContentSerializer, MostSearchedCaseSerializer, CitationAnalysisSerializer,  CaseSummarySerializer)
 from task.serializers import TaskSerializer
 from highlight.models import Highlight
 from rest_framework import serializers
@@ -48,7 +48,7 @@ class PrecedingCasesView(APIView):
 
         internal_cases = Case.objects.filter(
             primary_case_number=case_obj.primary_case_number
-        ).order_by('-decision_date')
+        ).order_by('-decision_date').exclude(id=case_obj.id)
 
         internal_serialized = [_serialize_case(c) for c in internal_cases]
         external_serialized = [_serialize_case(c, is_external=True) for c in case_obj.external_preceding_cases.all()]
@@ -104,17 +104,19 @@ class CaseStatsView(APIView):
 class CaseSummaryView(APIView):
     def get(self, request, case_id):
         case_obj = get_object_or_404(Case, pk=case_id)
-        return Response({"summary": case_obj.summary})
+        summary = case_obj.summary
+        if summary:
+            serializer = CaseSummarySerializer(summary)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response({'error':'Not Found'}, status=status.HTTP_404_NOT_FOUND)
 
-    def post(self, request, case_id):
-        summary = request.data.get('summary')
-        if not summary:
-            return Response({'error': 'Summary is required'}, status=status.HTTP_400_BAD_REQUEST)
-
-        case_obj = get_object_or_404(Case, pk=case_id)
-        case_obj.summary = summary
-        case_obj.save()
-        return Response(status=status.HTTP_204_NO_CONTENT)
+    def patch(self, request, summary_id):
+        summary = get_object_or_404(CaseSummary, id = summary_id)
+        serializer = CaseSummarySerializer(summary, data= request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(status=status.HTTP_204_NO_CONTENTo)
+        return Response({'error':'Error patching summary'}, status=status.HTTP_400_BAD_REQUEST)
 
 class RecentlyOpenedCasesView(APIView):
     def get(self, request):
@@ -412,6 +414,20 @@ def update_opinion(request, case_id):
 def update_motion(request, case_id):
     return update_case_field(request, case_id, field_name='motion', field_label='Pending incident', request_key='pendingIncident')
 
+@api_view(['DELETE'])
+def delete_citation(request, case_id):
+    target_text = request.data.get('target_text')
+    if not target_text:
+        return Response({'error': '"target_text" is required.'}, status=status.HTTP_400_BAD_REQUEST)
+    current_case = get_object_or_404(Case, id = case_id)
+    xml_handler = CaseXMLHandler(current_case)
+    xml_handler.remove_ref_tags(target_text)
+    current_case.raw_xml = xml_handler.get_updated_xml()
+    current_case.save()
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+
 @api_view(['POST'])
 def update_citation_ref(request, case_id):
     target_text = request.data.get('target_text')
@@ -421,8 +437,6 @@ def update_citation_ref(request, case_id):
 
     current_case = get_object_or_404(Case, pk=case_id)
     xml_handler = CaseXMLHandler(current_case)
-
-
     if not target_text:
         return Response({'error': '"target_text" is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -431,8 +445,13 @@ def update_citation_ref(request, case_id):
     if target_case_id:
         try:
             target_case = Case.objects.get(pk=target_case_id)
+            print(target_case.primary_case_number)
             update_kwargs['doc_id'] = target_case.pk
             update_kwargs['new_href'] = str(target_case.pk)
+            update_kwargs['decision_date'] = target_case.decision_date.strftime('%B %d, %Y')
+            update_kwargs['ponente'] = target_case.ponente
+            update_kwargs['title'] = target_case.primary_title
+            update_kwargs['primary_case_number'] = target_case.primary_case_number
         except Case.DoesNotExist:
             return Response({'error': 'Target case not found.'}, status=status.HTTP_404_NOT_FOUND)
     else:
@@ -446,7 +465,7 @@ def update_citation_ref(request, case_id):
 
     if citation_type:
         update_kwargs['citation_type'] = citation_type
-
+    print(update_kwargs)
     if xml_handler.update_ref(**update_kwargs):
         current_case.raw_xml = xml_handler.get_updated_xml()
         current_case.save()

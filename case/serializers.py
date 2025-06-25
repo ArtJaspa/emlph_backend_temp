@@ -16,6 +16,7 @@ from .models import (
     Case,
     ExternalPrecedingCase,
     RecentlyOpenedCase,
+    CaseSummary
     )
 
 class SearchCasesSerializer(ModelSerializer):
@@ -86,3 +87,8 @@ class CitationAnalysisSerializer(Serializer):
     recent_negative_treatment = ListField()
     summary = CharField()
 
+
+class CaseSummarySerializer(ModelSerializer):
+    class Meta:
+        model = CaseSummary
+        fields= '__all__'

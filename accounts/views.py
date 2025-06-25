@@ -28,6 +28,13 @@ from .models import (
     User
 )
 
+from datetime import timedelta
+from django.conf import settings
+
+ACCESS_TOKEN_LIFETIME = int(getattr(settings, "SIMPLE_JWT", {}).get("ACCESS_TOKEN_LIFETIME", timedelta(minutes=5)).total_seconds())
+REFRESH_TOKEN_LIFETIME = int(getattr(settings, "SIMPLE_JWT", {}).get("REFRESH_TOKEN_LIFETIME", timedelta(days=1)).total_seconds())
+
+
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         data = super().validate(attrs)
@@ -39,23 +46,61 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
         return data
 class CustomTokenObtainPairView(TokenObtainPairView):
-    permission_classes = [AllowAny]
     serializer_class = CustomTokenObtainPairSerializer
+    permission_classes = [AllowAny]
+
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
+        # access = response.data.get("access")
+        # refresh = response.data.get("refresh")
+
+        # if access:
+        #     response.set_cookie(
+        #         key="accessToken",
+        #         value=access,
+        #         max_age=ACCESS_TOKEN_LIFETIME,
+        #         httponly=True,
+        #         secure=False,  # Use secure=True in production
+        #         samesite="None",             # Or 'Strict' / 'None' if needed
+        #         path="/",
+
+        #     )
+
+        # if refresh:
+        #     response.set_cookie(
+        #         key="refreshToken",
+        #         value=refresh,
+        #         max_age=REFRESH_TOKEN_LIFETIME,
+        #         httponly=True,
+        #         secure=False,
+        #         samesite="None",
+        #         path="/",
+
+        #     )
+
         return response
 
+
 class CustomTokenRefreshView(TokenRefreshView):
-    def post(self, request, *args,**kwargs ):
-        response = super().post(request,*args, **kwargs)
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+
+        # access = response.data.get("access")
+        # if access:
+        #     response.set_cookie(
+        #         key="accessToken",
+        #         value=access,
+        #         max_age=ACCESS_TOKEN_LIFETIME,
+        #         httponly=True,
+        #         secure=False,
+        #         samesite="None",
+        #         path="/",
+
+        #     )
+
         return response
 class CustomTokenVerifyView(TokenVerifyView):
     def post(self, request, *args, **kwargs):
-        # access_token = request.COOKIES.get('access')
-
-        # if access_token:
-        #     request.data['token'] = access_token
-
         return super().post(request, *args, **kwargs)
 
 
@@ -94,6 +139,13 @@ class UserActivateView(APIView):
         user.is_active = True
         user.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+class VerifyAdminView(APIView):
+    def post(self, request):
+        if request.user.is_superuser:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response({'error':'Not an admin'}, status=status.HTTP_400_BAD_REQUEST)
+
 
 class UsersView(APIView):
     pagination_class = UsersPagination
