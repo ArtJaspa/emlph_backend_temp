@@ -127,3 +127,6 @@ class CaseSummary(models.Model):
     relevant_principles = models.TextField()
     implications = models.TextField()
     case = models.OneToOneField(Case, on_delete=models.CASCADE, related_name="summary")
+
+    def __str__(self):
+        return f'{self.case} summary'

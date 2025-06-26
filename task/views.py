@@ -2,6 +2,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.timezone import now
 from django.db.models import Count, Q, Sum, Avg, F, Value, CharField,Case
 from django.db.models.functions import Concat
+from django.http import HttpResponse
 
 
 from rest_framework.response import Response
@@ -19,6 +20,9 @@ from accounts.models import User
 from .pagination import TaskPagination
 
 from datetime import timedelta
+from openpyxl import Workbook
+from openpyxl.styles import Font, Alignment, PatternFill
+import io
 
 
 class TaskView(APIView):
@@ -56,7 +60,7 @@ class TaskView(APIView):
 
     def get(self, request,id=None):
         if request.user.is_superuser:
-            tasks = Task.objects.all()
+            tasks = Task.objects.all().order_by('-last_edited')
             paginator = self.pagination_class()
             paginated_queryset = paginator.paginate_queryset(tasks, request)
             serializer = TaskSerializer(paginated_queryset, many=True)
@@ -69,7 +73,7 @@ class TaskView(APIView):
 
 
         status_filter = request.GET.get('status')
-        my_tasks = Task.objects.filter(assigned_to = request.user)
+        my_tasks = Task.objects.filter(assigned_to = request.user).order_by('-last_edited')
 
         if status_filter:
             my_tasks = my_tasks.filter(status=status_filter)
@@ -136,3 +140,113 @@ class ProductivityView(APIView):
         serializer = SMEProductivitySerializer(sme_data,many=True)
 
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class ExportStaffProductivityExcel(APIView):
+    def get(self, request, staff_id):
+        try:
+            staff = User.objects.get(pk=staff_id)
+        except User.DoesNotExist:
+            return HttpResponse("Staff not found", status=404)
+
+        tasks = Task.objects.filter(assigned_to=staff)
+        completed = tasks.filter(status='complete')
+        processing = tasks.filter(status='processing')
+        onhold = tasks.filter(status='onhold')
+
+        total_duration = sum((t.total_duration for t in completed if t.total_duration), timedelta())
+        avg_duration = total_duration / completed.count() if completed.count() > 0 else timedelta()
+
+        def format_duration(duration: timedelta):
+            total_seconds = int(duration.total_seconds())
+            hours, remainder = divmod(total_seconds, 3600)
+            minutes, seconds = divmod(remainder, 60)
+            return f"{hours:02}:{minutes:02}:{seconds:02}"
+
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Productivity Report"
+
+        bold = Font(bold=True)
+        header_fill = PatternFill(start_color="CCE5FF", end_color="CCE5FF", fill_type="solid")
+        title_font = Font(size=14, bold=True)
+        center = Alignment(horizontal="center")
+
+        # Header
+        ws.merge_cells("A1:E1")
+        ws["A1"] = "Staff Productivity Report"
+        ws["A1"].font = title_font
+        ws["A1"].alignment = center
+
+        ws.append([])
+        ws.append(["Name", staff.get_full_name()])
+        ws.append(["Email", staff.email])
+        ws.append(["Total Completed", completed.count()])
+        ws.append(["Total Processing", processing.count()])
+        ws.append(["Total On Hold", onhold.count()])
+        ws.append(["Total Allotted Time", format_duration(total_duration)])
+        ws.append(["Average Duration", format_duration(avg_duration)])
+        ws.append([])
+
+        def write_section(title, data, headers):
+            ws.append([title])
+            row = ws.max_row
+            ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=len(headers))
+            ws.cell(row=row, column=1).font = title_font
+            ws.cell(row=row, column=1).alignment = center
+            ws.append(headers)
+
+            for col in range(1, len(headers) + 1):
+                cell = ws.cell(row=ws.max_row, column=col)
+                cell.font = bold
+                cell.fill = header_fill
+                cell.alignment = center
+
+            for item in data:
+                ws.append(item)
+
+            ws.append([])
+
+        completed_data = [
+            [
+                task.case.id,
+                task.case.primary_case_number,
+                task.date_assigned.strftime('%Y-%m-%d %H:%M'),
+                task.main_end_time.strftime('%Y-%m-%d %H:%M') if task.main_end_time else '',
+                task.get_processing_time()
+            ]
+            for task in completed
+        ]
+        write_section("Completed Tasks", completed_data, ["Case ID", "Case Number", "Assigned Date", "Completed At", "Duration"])
+
+        processing_data = [
+            [
+                task.case.id,
+                task.case.primary_case_number,
+                task.date_assigned.strftime('%Y-%m-%d %H:%M'),
+                task.status,
+            ]
+            for task in processing
+        ]
+        write_section("Processing Tasks", processing_data, ["Case ID", "Case Number", "Assigned Date", "Status"])
+
+        onhold_data = [
+            [
+                task.case.id,
+                task.case.primary_case_number,
+                task.date_assigned.strftime('%Y-%m-%d %H:%M'),
+                task.status
+            ]
+            for task in onhold
+        ]
+        write_section("On Hold Tasks", onhold_data, ["Case ID", "Case Number", "Assigned Date", "Status"])
+
+        # Save to stream
+        stream = io.BytesIO()
+        wb.save(stream)
+        stream.seek(0)
+
+        filename = f"{staff.get_full_name().replace(' ', '_').lower()}_productivity.xlsx"
+        response = HttpResponse(stream, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response

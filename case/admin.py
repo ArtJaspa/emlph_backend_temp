@@ -5,7 +5,8 @@ from .models import (
     ExternalPrecedingCase,
     RecentlyOpenedCase,
     CaseCitation,
-    Keyword
+    Keyword,
+    CaseSummary
 
         )
 
@@ -22,4 +23,5 @@ admin.site.register(PracticeArea)
 admin.site.register(ExternalPrecedingCase)
 admin.site.register(CaseCitation)
 admin.site.register(Keyword)
+admin.site.register(CaseSummary)
 admin.site.register(RecentlyOpenedCase,CustomRecentAdmin)

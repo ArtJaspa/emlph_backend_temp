@@ -17,7 +17,8 @@ class Task(models.Model):
     ]
     case = models.ForeignKey(Case, on_delete=models.CASCADE)
     assigned_to = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="tasks")
-    date_assigned = models.DateField(auto_now_add=True)
+    date_assigned = models.DateTimeField(auto_now_add=True)
+    last_edited = models.DateTimeField(auto_now=True)
     status = models.CharField(max_length=50, choices=STATUS_CHOICES, default="assigned")
     main_start_time = models.DateTimeField(null=True, blank=True)
     main_end_time = models.DateTimeField(null=True, blank=True)

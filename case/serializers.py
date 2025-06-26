@@ -30,10 +30,11 @@ class SearchCasesSerializer(ModelSerializer):
 class CaseMetadataSerializer(ModelSerializer):
     practice_areas = StringRelatedField(many=True)
     decision_date = DateField(format="%B %d, %Y",read_only=True)
+    migrated_at = DateField(format="%B %d, %Y",read_only=True)
     is_bookmarked = SerializerMethodField()
     class Meta:
         model = Case
-        fields = ['id','slug','primary_title','primary_case_number','decision_date','ponente','division','fallo', 'practice_areas','opinion','motion','is_bookmarked']
+        fields = ['id','slug','primary_title','primary_case_number','decision_date','ponente','division','fallo', 'practice_areas','opinion','motion','is_bookmarked','migrated_at']
 
 
     def get_is_bookmarked(self, obj):

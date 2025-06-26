@@ -18,6 +18,24 @@ from django.db.models import Count
 from django.db.models.functions import Extract
 from datetime import datetime, timedelta
 import uuid
+from django.http import HttpResponse
+import io
+import zipfile
+from config.permissions import IsStaffUser
+from case.pagination import CasePagination
+
+class RawCasesView(APIView):
+    permission_classes = [IsStaffUser]
+    pagination_class = CasePagination
+    def get(self, request):
+        paginator = self.pagination_class()
+        queryset = Case.objects.filter(is_assigned=False)
+        paginated_queryset = paginator.paginate_queryset(queryset, request)
+        serializer = CaseMetadataSerializer(paginated_queryset, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+
+
 
 class PrecedingCasesView(APIView):
     parser_classes = (MultiPartParser, FormParser)
@@ -115,7 +133,7 @@ class CaseSummaryView(APIView):
         serializer = CaseSummarySerializer(summary, data= request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
-            return Response(status=status.HTTP_204_NO_CONTENTo)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         return Response({'error':'Error patching summary'}, status=status.HTTP_400_BAD_REQUEST)
 
 class RecentlyOpenedCasesView(APIView):
@@ -203,6 +221,44 @@ class MostSearchedCaseView(APIView):
         serializer = MostSearchedCaseSerializer(most_searched, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
+class CaseXMLExportView(APIView):
+    def get(self, request, case_id):
+        try:
+            case = Case.objects.get(id=case_id)
+            if not case.raw_xml:
+                return Response({"detail": "This case has no raw_xml content."}, status=status.HTTP_404_NOT_FOUND)
+
+            filename = f"{case.slug or case.primary_case_number or 'case'}.xml"
+            response = HttpResponse(case.raw_xml, content_type='application/xml')
+            response['Content-Disposition'] = f'attachment; filename="{filename}"'
+            return response
+
+        except Case.DoesNotExist:
+            return Response({"detail": "Case not found."}, status=status.HTTP_404_NOT_FOUND)
+
+
+class ExportAllCasesAsZipView(APIView):
+    def get(self, request):
+        buffer = io.BytesIO()
+        zip_file = zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED)
+
+        cases = Case.objects.exclude(raw_xml__isnull=True).exclude(raw_xml__exact='')
+
+        for case in cases:
+            filename = f"{case.slug or case.primary_case_number or case.id}.xml"
+            try:
+                content = case.raw_xml.encode('utf-8')
+                zip_file.writestr(filename, content)
+            except Exception as e:
+                print(f"Failed to add case {case.id} to ZIP: {e}")
+
+        zip_file.close()
+        buffer.seek(0)
+
+        response = HttpResponse(buffer, content_type='application/zip')
+        response['Content-Disposition'] = 'attachment; filename="cases_export.zip"'
+        return response
 class CitationAnalysisView(APIView):
     def get(self, request, case_id):
         case = get_object_or_404(Case, id = case_id)

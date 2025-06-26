@@ -5,6 +5,10 @@ from django.contrib.sessions.models import Session
 
 from .models import User
 
+class CustomUserAdmin(admin.ModelAdmin):
+    search_fields=['first_name','last_name','email']
+    list_display=['id','first_name','last_name','email']
 
-admin.site.register(User)
+
+admin.site.register(User, CustomUserAdmin)
 admin.site.register(Session)

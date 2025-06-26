@@ -2,6 +2,7 @@ from rest_framework.serializers import ModelSerializer, SerializerMethodField, S
 from case.serializers import CaseContentSerializer, CaseMetadataSerializer
 from .models import Task
 from accounts.serializers import UserSerializer
+from django.utils.timezone import localtime
 
 
 class TaskSerializer(ModelSerializer):
@@ -9,6 +10,7 @@ class TaskSerializer(ModelSerializer):
     processing_time = SerializerMethodField(read_only=True)
     start_time = SerializerMethodField()
     end_time = SerializerMethodField()
+    date_assigned = SerializerMethodField()
     assigned_to = UserSerializer()
 
     class Meta:
@@ -23,12 +25,17 @@ class TaskSerializer(ModelSerializer):
 
     def get_start_time(self, obj: Task):
         if obj.main_start_time:
-            return obj.main_start_time.strftime("%b %d, %Y %I:%M:%S %p")
+            return localtime(obj.main_start_time).strftime("%b %d, %Y %I:%M:%S %p")
+        return None
+
+    def get_date_assigned(self, obj: Task):
+        if obj.date_assigned:
+            return localtime(obj.date_assigned).strftime("%b %d, %Y %I:%M:%S %p")
         return None
 
     def get_end_time(self, obj: Task):
         if obj.main_end_time:
-            return obj.main_end_time.strftime("%b %d, %Y %I:%M:%S %p")
+            return localtime(obj.main_end_time).strftime("%b %d, %Y %I:%M:%S %p")
         return None
 
 class SMEProductivitySerializer(Serializer):

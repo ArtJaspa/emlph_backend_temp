@@ -34,5 +34,7 @@ class User(AbstractUser):
             return False
         return self.last_activity >= timezone.now() - timedelta(minutes=5)
 
+
+
     def __str__(self):
         return self.email

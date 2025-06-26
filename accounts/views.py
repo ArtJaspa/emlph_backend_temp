@@ -51,32 +51,6 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
-        # access = response.data.get("access")
-        # refresh = response.data.get("refresh")
-
-        # if access:
-        #     response.set_cookie(
-        #         key="accessToken",
-        #         value=access,
-        #         max_age=ACCESS_TOKEN_LIFETIME,
-        #         httponly=True,
-        #         secure=False,  # Use secure=True in production
-        #         samesite="None",             # Or 'Strict' / 'None' if needed
-        #         path="/",
-
-        #     )
-
-        # if refresh:
-        #     response.set_cookie(
-        #         key="refreshToken",
-        #         value=refresh,
-        #         max_age=REFRESH_TOKEN_LIFETIME,
-        #         httponly=True,
-        #         secure=False,
-        #         samesite="None",
-        #         path="/",
-
-        #     )
 
         return response
 
@@ -84,19 +58,6 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 class CustomTokenRefreshView(TokenRefreshView):
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
-
-        # access = response.data.get("access")
-        # if access:
-        #     response.set_cookie(
-        #         key="accessToken",
-        #         value=access,
-        #         max_age=ACCESS_TOKEN_LIFETIME,
-        #         httponly=True,
-        #         secure=False,
-        #         samesite="None",
-        #         path="/",
-
-        #     )
 
         return response
 class CustomTokenVerifyView(TokenVerifyView):
