@@ -10,6 +10,9 @@ from case.models import Case
 from case.serializers import CaseMetadataSerializer, SearchCasesSerializer
 from case.pagination import CasePagination
 
+from logs.models import SearchLog
+from config.utils import get_client_ip
+
 from .swagger_schemas import search_query_parameters, search_responses
 
 
@@ -84,5 +87,10 @@ class SearchView(APIView):
         paginator = self.pagination_class()
         paginated_cases = paginator.paginate_queryset(cases_results, request)
         serializer = SearchCasesSerializer(paginated_cases, many=True)
+        SearchLog.objects.create(
+            user=request.user if request.user.is_authenticated else None,
+            query=query,
+            ip_address=get_client_ip(request)
+        )
 
         return paginator.get_paginated_response(serializer.data)

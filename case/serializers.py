@@ -44,6 +44,14 @@ class CaseMetadataSerializer(ModelSerializer):
             return False
         return obj.bookmarked_by.filter(id=user.id).exists()
 
+class CaseDownloadCountSerializer(ModelSerializer):
+    downloads = SerializerMethodField()
+    class Meta:
+        model = Case
+        fields = ['id','slug','primary_title','primary_case_number','decision_date','ponente','division','downloads']
+
+    def get_downloads(self, obj):
+        return obj.download_count
 
 class CaseContentSerializer(ModelSerializer):
     paragraphs_html = SerializerMethodField()

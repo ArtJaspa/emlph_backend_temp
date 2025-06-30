@@ -1,8 +1,18 @@
 from djoser import email
 import requests
 import os
+from djoser.email import PasswordResetEmail as DjoserPasswordResetEmail
+from django.conf import settings
 
 RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+
+
+class CustomPasswordResetEmail(DjoserPasswordResetEmail):
+    def get_context_data(self):
+        context = super().get_context_data()
+        context["domain"] = settings.FRONTEND_DOMAIN.replace("https://", "").replace("http://", "")
+        context["site_name"] = "EmpowerLawPh"
+        return context
 
 class CustomActivationEmail(email.ActivationEmail):
     def send(self, to, **kwargs):

@@ -1,6 +1,14 @@
 
 from lxml import etree as ET
 
+
+import html
+import re
+from highlight.models import Highlight
+from django.utils.html import escape
+from lxml import etree, html as lxml_html
+from lxml.html import tostring
+
 def convert_xml_to_html(elem, ns, note_eid=None, is_footnote_ref=False):
     tag = elem.tag.split('}')[-1]
     content = elem.text or ''
@@ -146,3 +154,76 @@ def is_within_citation(elem):
     if grandparent is not None and grandparent.tag.endswith('citation'):
         return True
     return False
+
+def embed_highlights_into_html_lxml_safe(html_text: str, highlights: list) -> str:
+    """
+    Safer method to embed <mark> tags using LXML, based on text offset
+    while avoiding breaking HTML structure. Works well for generating PDFs.
+    """
+    parser = lxml_html.HTMLParser(encoding="utf-8")
+    tree = lxml_html.fromstring(html_text, parser=parser)
+
+    body = tree.find("body")
+    if body is None:
+        raise ValueError("No <body> tag found in HTML content.")
+
+    # Gather all text nodes in the document in order
+    text_nodes = []
+
+    def gather_text_nodes(el):
+        if el.tag in ("script", "style"):
+            return
+        for node in el:
+            if isinstance(node, lxml_html.HtmlElement):
+                gather_text_nodes(node)
+            elif isinstance(node, lxml_html.HtmlComment):
+                continue
+            elif node.tail:
+                text_nodes.append((node, "tail"))
+            if node.text:
+                text_nodes.append((node, "text"))
+
+    gather_text_nodes(body)
+
+    # Flatten the text
+    full_text = ""
+    node_offsets = []
+
+    for node, attr in text_nodes:
+        content = getattr(node, attr)
+        start = len(full_text)
+        full_text += content
+        end = len(full_text)
+        node_offsets.append((node, attr, start, end))
+
+    # Sort highlights from last to first to avoid messing up offsets
+    highlights_sorted = sorted(highlights, key=lambda h: h.start_offset, reverse=True)
+
+    for h in highlights_sorted:
+        start = h.start_offset
+        end = start + h.length
+        snippet = full_text[start:end]
+
+        # Find the node that contains this snippet
+        for node, attr, node_start, node_end in node_offsets:
+            if start >= node_start and end <= node_end:
+                content = getattr(node, attr)
+                relative_start = start - node_start
+                relative_end = end - node_start
+
+                before = content[:relative_start]
+                target = content[relative_start:relative_end]
+                after = content[relative_end:]
+
+                # Build new marked HTML
+                marked = f'<mark style="background-color:{h.color or "yellow"}; padding:0 2px; border-radius:2px;" data-note="{html.escape(h.note or "")}">{html.escape(target)}</mark>'
+                new_node = lxml_html.fragment_fromstring(f"{before}{marked}{after}", create_parent="span")
+
+                # Replace the text content safely
+                parent = node.getparent()
+                if parent is not None:
+                    parent.replace(node, new_node)
+                break
+
+    # Return modified HTML string
+    return lxml_html.tostring(tree, encoding="unicode", pretty_print=True, method="html")

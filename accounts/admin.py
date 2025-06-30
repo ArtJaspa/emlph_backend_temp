@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.contrib.sessions.models import Session
+from logs.models import LoginLog
 
 
 
@@ -12,3 +13,4 @@ class CustomUserAdmin(admin.ModelAdmin):
 
 admin.site.register(User, CustomUserAdmin)
 admin.site.register(Session)
+admin.site.register(LoginLog)

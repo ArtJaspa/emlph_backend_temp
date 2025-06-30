@@ -25,7 +25,9 @@ from .views import (
     delete_citation,
     CaseXMLExportView,
     ExportAllCasesAsZipView,
-    RawCasesView
+    RawCasesView,
+    download,
+    MostDownloadedCasesView
 )
 from highlight.views import HighlightsView
 
@@ -37,6 +39,7 @@ urlpatterns = [
     path('history', RecentlyOpenedCasesView.as_view()),
     path('annotations', MyAnnotationsView.as_view()),
     path('bookmarked', BookmarkCaseView.as_view()),
+    path('most-downloaded', MostDownloadedCasesView.as_view()),
     path('most-searched', MostSearchedCaseView.as_view()),
     path('keywords', KeywordsView.as_view()),
     path('raw', RawCasesView.as_view()),
@@ -48,6 +51,7 @@ urlpatterns = [
     path('<str:case_id>/export-xml', CaseXMLExportView.as_view(), name='case-xml-export'),
     path('<str:case_id>/citation-analysis', CitationAnalysisView.as_view(), name='case-citation-analysis'),
     path('<str:case_id>/bookmark', BookmarkCaseView.as_view(), name='case-summary'),
+    path('<str:case_id>/download',download, name='download'),
     path('<str:case_id>/delete-citation', delete_citation, name='delete-citation'),
     path('<str:slug_or_id>/metadata', CaseMetadataView.as_view(), name='case-metadata'),
     path('<str:slug_or_id>/citations', CaseCitationsView.as_view(), name='case-citations'),

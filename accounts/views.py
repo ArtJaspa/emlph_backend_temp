@@ -16,7 +16,7 @@ from rest_framework.permissions import AllowAny, IsAdminUser
 from django.utils.timezone import now
 from .pagination import UsersPagination
 from django.shortcuts import get_object_or_404
-from pprint import pprint
+from logs.models import LoginLog
 
 from .serializers import (
     CurrentUserSerializer,
@@ -39,11 +39,20 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         data = super().validate(attrs)
         user = self.user
-        self.user.last_login = now()
-        self.user.save(update_fields=['last_login'])
+
+        # Update last_login
+        user.last_login = now()
+        user.save(update_fields=['last_login'])
+
+        request = self.context.get("request")
+        ip_address = request.META.get("REMOTE_ADDR") if request else None
+        user_agent = request.META.get("HTTP_USER_AGENT") if request else None
+
+        # Log login event
+        LoginLog.objects.create(user=user, ip_address=ip_address, user_agent=user_agent)
+
         data['is_staff'] = user.is_staff
         data['is_superuser'] = user.is_superuser
-
         return data
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer

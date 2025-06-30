@@ -38,6 +38,7 @@ class Case(models.Model):
     raw_xml = models.TextField(null=True, blank=True)
 
     bookmarked_by = models.ManyToManyField(USER, related_name='bookmarked_cases', blank=True)
+    downloaded_by = models.ManyToManyField(USER,related_name='downloaded_cases', blank=True)
 
     CASE_STATUS_CHOICES = [
          ('live', 'LIVE'),
@@ -51,6 +52,7 @@ class Case(models.Model):
     views = models.PositiveIntegerField(default=0)
     is_linked = models.BooleanField(default=False) #tells if case is already scanned to auto link
     is_assigned = models.BooleanField(default=False)
+    download_count = models.PositiveIntegerField(default=0)
 
     migrated_at = models.DateField(auto_now_add=True)
     updated_at = models.DateField(auto_now=True)

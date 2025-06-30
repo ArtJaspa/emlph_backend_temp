@@ -7,22 +7,28 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.serializers import ModelSerializer
 from case.models import (Case, PracticeArea, RecentlyOpenedCase, CaseCitation, Keyword, CaseSummary)
 from task.models import Task
-from case.serializers import (CaseMetadataSerializer, CaseCitationsSerializer, ExternalPrecedingCaseSerializer, RecentlyOpenedCasesSerializer, CaseContentSerializer, MostSearchedCaseSerializer, CitationAnalysisSerializer,  CaseSummarySerializer)
+from case.serializers import (CaseMetadataSerializer, CaseCitationsSerializer, ExternalPrecedingCaseSerializer, RecentlyOpenedCasesSerializer, CaseContentSerializer, MostSearchedCaseSerializer, CitationAnalysisSerializer,  CaseSummarySerializer, CaseDownloadCountSerializer)
 from task.serializers import TaskSerializer
 from highlight.models import Highlight
 from rest_framework import serializers
 from highlight.serializers import HighlightSerializer
 from .signals import case_viewed
 from .handlers import CaseXMLHandler
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.db.models.functions import Extract
 from datetime import datetime, timedelta
 import uuid
 from django.http import HttpResponse
 import io
 import zipfile
+import os
+from django.conf import settings
 from config.permissions import IsStaffUser
 from case.pagination import CasePagination
+from .helpers import embed_highlights_into_html_lxml_safe
+from django.utils.text import slugify
+from xhtml2pdf import pisa
+from django.http import FileResponse
 
 class RawCasesView(APIView):
     permission_classes = [IsStaffUser]
@@ -416,7 +422,61 @@ class KeywordsView(APIView):
         keywords = Keyword.objects.all().values_list('text', flat=True)
         return Response(keywords, status=status.HTTP_200_OK)
 
+class MostDownloadedCasesView(APIView):
+    def get(self, request):
+        queryset = Case.objects.filter(~Q(download_count=0)).order_by('-download_count')[:10]
+        serializer = CaseDownloadCountSerializer(queryset, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
+
+# class DownloadCaseWithHighlightsView(APIView):
+#     def post(self, request, case_id):
+#         user = request.user
+#         case_obj = get_object_or_404(Case, id=case_id)
+#         highlights = Highlight.objects.filter(case=case_obj, user=user)
+
+#         # Step 1: Convert raw XML to base HTML
+#         xml_handler = CaseXMLHandler(case_obj)
+
+#         html_string = f"""
+# <html>
+#   <head>
+#     <meta charset="utf-8">
+#     <style>
+#       body {{ font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; }}
+#       mark {{ padding: 0 2px; border-radius: 2px; }}
+#     </style>
+#   </head>
+#   <body>
+#     {xml_handler.to_html()}
+#   </body>
+# </html>
+# """
+
+
+#         # Step 2: Apply highlights and generate final PDF-ready HTML
+#         final_html  = embed_highlights_into_html_lxml_safe(html_string, list(highlights))
+#         print(final_html)
+
+#         # Step 3: Render to PDF
+#         response = HttpResponse(content_type='application/pdf')
+#         response['Content-Disposition'] = f'attachment; filename="{case_obj.slug or "case"}.pdf"'
+
+#         pisa_status = pisa.CreatePDF(final_html, dest=response)
+#         if pisa_status.err:
+#             return Response({'error': 'PDF generation failed'}, status=500)
+
+#         return response
+
+@api_view(['POST'])
+def download(request, case_id):
+    case_obj = get_object_or_404(Case,id=case_id)
+    case_obj.download_count += 1
+    downloaded = case_obj.downloaded_by.filter(id=request.user.id).exists()
+    if not downloaded:
+        case_obj.downloaded_by.add(request.user)
+    case_obj.save()
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 @api_view(['GET'])
 def get_total_cases(request):
