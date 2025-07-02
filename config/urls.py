@@ -36,6 +36,7 @@ urlpatterns = [
     path('analytics/', include('analytics.urls')),
     path('tasks/', include('task.urls')),
     path('contact/', include('contact.urls')),
+    path('statutes/', include('statute.urls')),
 ]
     )),
       path('docs/', schema_view.with_ui('swagger', cache_timeout=0), name='swagger-ui'),

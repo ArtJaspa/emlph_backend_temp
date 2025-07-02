@@ -2,9 +2,10 @@ import os
 from datetime import date, datetime
 from django.core.management.base import BaseCommand
 from tqdm import tqdm
-from case.models import Case, Keyword, CaseSummary
+from case.models import Case, Keyword, CaseSummary, PracticeArea
 from openpyxl import Workbook
 import xml.etree.ElementTree as ET
+
 
 
 class Command(BaseCommand):
@@ -154,8 +155,19 @@ def migrate_case_from_xml(xml_content, dry_run=False):
         division=case_data['division'],
         raw_xml=ET.tostring(root, encoding='unicode')
     )
+    # Extract and attach practice areas
+
     if not dry_run:
         new_case.save()
+
+    practice_area_elements = judgment.findall('.//phillaw:practiceArea', ns)
+    for pa_el in practice_area_elements:
+        pa_name = pa_el.attrib.get('type') or pa_el.text
+        if pa_name:
+            pa_name = pa_name.strip()
+            if not dry_run:
+                practice_area_obj, _ = PracticeArea.objects.get_or_create(name=pa_name)
+                new_case.practice_areas.add(practice_area_obj)
 
     keywords = []
     keyword_elements = judgment.findall('.//phillaw:keyword', ns)

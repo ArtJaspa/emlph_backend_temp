@@ -1,0 +1,53 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}Dashboard | {{ site_title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h1 class="mb-4">Welcome to EmpowerLawPH Dashboard</h1>
+
+    <div class="row">
+        <!-- Users -->
+        <div class="col-md-3">
+            <div class="card text-white bg-primary mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Total Users</h5>
+                    <p class="card-text" style="font-size: 1.5rem;">{{ site_stats.total_users }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Cases -->
+        <div class="col-md-3">
+            <div class="card text-white bg-success mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Live Cases</h5>
+                    <p class="card-text" style="font-size: 1.5rem;">{{ site_stats.live_cases }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Processing Tasks -->
+        <div class="col-md-3">
+            <div class="card text-white bg-warning mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Tasks in Progress</h5>
+                    <p class="card-text" style="font-size: 1.5rem;">{{ site_stats.tasks_processing }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contact Messages -->
+        <div class="col-md-3">
+            <div class="card text-white bg-danger mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Pending Messages</h5>
+                    <p class="card-text" style="font-size: 1.5rem;">{{ site_stats.pending_messages }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{{ block.super }}
+{% endblock %}

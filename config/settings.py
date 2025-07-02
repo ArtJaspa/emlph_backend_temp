@@ -35,7 +35,9 @@ INSTALLED_APPS = [
     'analytics',
     'task',
     'logs',
-    'contact'
+    'contact',
+    # 'dashboard',
+    'statute',
 
 ]
 
@@ -165,9 +167,12 @@ USE_I18N = True
 USE_TZ = True
 
 # Static and Media
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+STATICFILES_DIRS = [
+    BASE_DIR / "static",
+]
 
 # Defaults
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -184,17 +189,77 @@ AUTH_COOKIE_SAMESITE = 'strict'
 
 # Host for Backlinks
 BACKEND_HOST = getenv('BACKEND_HOST')
+# settings.py
 
 JAZZMIN_SETTINGS = {
     "site_title": "EmpowerLawPH Admin",
-    "site_header":"EmpowerLawPH",
+    "site_header": "EmpowerLawPH",
     "site_brand": "EmpowerLawPH",
+    "welcome_sign": "Welcome to EmpowerLawPH Admin",
+    "site_logo": "img/empowerlawph-logo.png",  # optional: put your logo here
+    "site_logo_classes": "img-circle",
+    "copyright": "EmpowerLawPH © 2025",
+    "user_avatar": "profile_image",  # if your user model uses this
+
+    "topmenu_links": [
+        {"name": "Dashboard", "url": "admin:index", "permissions": ["auth.view_user"]},
+    ],
+
+    "usermenu_links": [
+        {"model": "auth.user"},
+        {"name": "Support", "url": "https://empowerlawph.ph/contact", "new_window": True},
+    ],
+
+    "show_sidebar": True,
+    "navigation_expanded": True,
+    "hide_apps": [],
+    "hide_models": [],
+
+    "order_with_respect_to": [
+        "auth", "users", "case", "contact", "highlight", "logs"
+    ],
+
+    "icons": {
+        "auth": "fas fa-users-cog",
+        "auth.user": "fas fa-user",
+        "auth.Group": "fas fa-users",
+
+        "case.case": "fas fa-gavel text-success",
+        "case.casesummary": "fas fa-align-left text-info",
+        "case.casecitation": "fas fa-quote-right text-secondary",
+        "case.externalprecedingcase": "fas fa-share-alt",
+        "case.keyword": "fas fa-key",
+        "case.practicearea": "fas fa-tags",
+        "case.recentlyopenedcase": "fas fa-history",
+
+        "contact.contactmessage": "fas fa-envelope text-warning",
+
+        "highlight.highlight": "fas fa-highlighter text-danger",
+        "logs.loginlog": "fas fa-sign-in-alt",
+        "logs.searchlog": "fas fa-search",
+        "rest_framework.authtoken": "fas fa-key",
+    },
+
+    "custom_css": "css/admin-custom.css",
+    "primary_color": "#0070c0",
+    "custom_js": None,
+    "use_google_fonts_cdn": True,
+    "show_ui_builder": False,
+
 
 }
-JAZZMIN_UI_TWEAKS = {
-    "theme": "flatly",
-    # "dark_mode_theme": "darkly",
-}
+
+
+# JAZZMIN_SETTINGS = {
+#     "site_title": "EmpowerLawPH Admin",
+#     "site_header":"EmpowerLawPH",
+#     "site_brand": "EmpowerLawPH",
+
+# }
+# JAZZMIN_UI_TWEAKS = {
+#     "theme": "flatly",
+#     # "dark_mode_theme": "darkly",
+# }
 FRONTEND_DOMAIN=getenv('FRONTEND_DOMAIN','http://localhost:3000')
 
 # from pathlib import Path
