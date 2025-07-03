@@ -97,10 +97,10 @@ DJOSER = {
         "user_create": "accounts.serializers.UserCreateSerializer",
     },
     'ACTIVATION_URL': 'activate/{uid}/{token}',
-    # 'SEND_ACTIVATION_EMAIL': True,
-    'SEND_ACTIVATION_EMAIL': False,
-    # 'SEND_CONFIRMATION_EMAIL': True,
-    'SEND_CONFIRMATION_EMAIL': False,
+    'SEND_ACTIVATION_EMAIL': True,
+
+    'SEND_CONFIRMATION_EMAIL': True,
+
     'SEND_PASSWORD_RESET_EMAIL': True,
     'EMAIL': {
         'activation': 'accounts.email.CustomActivationEmail',
@@ -109,16 +109,16 @@ DJOSER = {
 }
 
 # Email Config
-# EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-# EMAIL_HOST = getenv('EMAIL_HOST')
-# EMAIL_PORT = getenv('EMAIL_PORT')
-# EMAIL_HOST_USER = getenv('EMAIL_HOST_USER')
-# EMAIL_HOST_PASSWORD = getenv('EMAIL_HOST_PASSWORD')
-# EMAIL_USE_TLS = getenv('EMAIL_USE_TLS', 'True') == 'True'
-# DEFAULT_FROM_EMAIL = getenv('DEFAULT_FROM_EMAIL')
-# SITE_NAME = getenv('SITE_NAME', 'EmpowerLawPH')
-# DOMAIN = getenv('DOMAIN', '127.0.0.1:3000')
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+# EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+EMAIL_HOST = getenv('EMAIL_HOST')
+EMAIL_PORT = getenv('EMAIL_PORT')
+EMAIL_HOST_USER = getenv('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = getenv('EMAIL_HOST_PASSWORD')
+EMAIL_USE_TLS = getenv('EMAIL_USE_TLS', 'True') == 'True'
+DEFAULT_FROM_EMAIL = getenv('DEFAULT_FROM_EMAIL')
+SITE_NAME = getenv('SITE_NAME', 'EmpowerLawPH')
+DOMAIN = getenv('DOMAIN', '127.0.0.1:3000')
 
 # REST Framework
 REST_FRAMEWORK = {

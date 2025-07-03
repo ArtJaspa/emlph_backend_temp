@@ -1,50 +1,15 @@
-# from django.contrib import admin
-# from .models import (
-#     Case,
-#     PracticeArea,
-#     ExternalPrecedingCase,
-#     RecentlyOpenedCase,
-#     CaseCitation,
-#     Keyword,
-#     CaseSummary
-# )
-
-# class CustomCaseAdmin(admin.ModelAdmin):
-#     list_display = ('id', 'slug', '__str__', 'truncated_primary_title')
-#     list_display_links = ['id', 'slug']
-#     search_fields = ['primary_title', 'primary_case_number', 'full_text', 'decision_date']
-
-#     def truncated_primary_title(self, obj):
-#         return (obj.primary_title[:50] + '...') if len(obj.primary_title) > 50 else obj.primary_title
-
-#     truncated_primary_title.short_description = 'Primary Title'
-
-# class CustomRecentAdmin(admin.ModelAdmin):
-#     list_display = ('id', 'case', 'user', 'last_viewed', 'first_viewed')
-
-# # Register your models here
-# admin.site.register(Case, CustomCaseAdmin)
-# admin.site.register(PracticeArea)
-# admin.site.register(ExternalPrecedingCase)
-# admin.site.register(CaseCitation)
-# admin.site.register(Keyword)
-# admin.site.register(CaseSummary)
-# admin.site.register(RecentlyOpenedCase, CustomRecentAdmin)
 from django.contrib import admin
 from .models import (
     PracticeArea, Case, CaseCitation, RecentlyOpenedCase,
     ExternalPrecedingCase, Keyword, CaseSummary
 )
 
-# Inline models
-class KeywordInline(admin.TabularInline):
-    model = Keyword
-    extra = 1
-
+# Optional: Inline for CaseSummary
 class CaseSummaryInline(admin.StackedInline):
     model = CaseSummary
     can_delete = False
     max_num = 1
+
 
 class CaseCitationInline(admin.TabularInline):
     model = CaseCitation
@@ -52,22 +17,22 @@ class CaseCitationInline(admin.TabularInline):
     extra = 1
     autocomplete_fields = ['cited_case']
 
+
 class ExternalPrecedingCaseInline(admin.StackedInline):
     model = ExternalPrecedingCase
     extra = 0
 
-# Admin for PracticeArea
+
 @admin.register(PracticeArea)
 class PracticeAreaAdmin(admin.ModelAdmin):
     list_display = ('name',)
     search_fields = ('name',)
 
 
-# Admin for Case
 @admin.register(Case)
 class CaseAdmin(admin.ModelAdmin):
     list_display = (
-        'primary_case_number', 'decision_date', 'status',
+        'id','primary_case_number', 'decision_date', 'status',
         'ponente', 'division', 'views', 'download_count'
     )
     list_filter = ('status', 'decision_date', 'practice_areas')
@@ -75,12 +40,11 @@ class CaseAdmin(admin.ModelAdmin):
         'primary_case_number', 'primary_title',
         'ponente', 'division', 'identification'
     )
-    list_per_page=8
+    list_per_page = 8
     prepopulated_fields = {'slug': ('primary_case_number',)}
     autocomplete_fields = ['preceding_case', 'practice_areas', 'bookmarked_by', 'downloaded_by']
-    readonly_fields = ('uuid', 'migrated_at', 'updated_at', 'views', 'download_count')
-    inlines = [KeywordInline, CaseCitationInline, ExternalPrecedingCaseInline, CaseSummaryInline]
     readonly_fields = ('id', 'uuid', 'migrated_at', 'updated_at', 'views', 'download_count')
+    inlines = [CaseCitationInline, ExternalPrecedingCaseInline, CaseSummaryInline]
 
     fieldsets = (
         ('Case Information', {
@@ -94,6 +58,9 @@ class CaseAdmin(admin.ModelAdmin):
                 'ponente', 'division', 'practice_areas', 'motion', 'opinion',
                 'fallo', 'raw_xml'
             )
+        }),
+        ('Keywords', {
+            'fields': ('keywords',)
         }),
         ('Case Relations', {
             'fields': (
@@ -126,7 +93,6 @@ class CaseAdmin(admin.ModelAdmin):
     mark_as_onhold.short_description = "Mark selected cases as ONHOLD"
 
 
-# Admin for CaseCitation
 @admin.register(CaseCitation)
 class CaseCitationAdmin(admin.ModelAdmin):
     list_display = ('citing_case', 'cited_case', 'treatment', 'citation_type', 'created_at')
@@ -135,7 +101,6 @@ class CaseCitationAdmin(admin.ModelAdmin):
     autocomplete_fields = ['citing_case', 'cited_case']
 
 
-# Admin for RecentlyOpenedCase
 @admin.register(RecentlyOpenedCase)
 class RecentlyOpenedCaseAdmin(admin.ModelAdmin):
     list_display = ('user', 'case', 'first_viewed', 'last_viewed')
@@ -143,7 +108,6 @@ class RecentlyOpenedCaseAdmin(admin.ModelAdmin):
     autocomplete_fields = ['user', 'case']
 
 
-# Admin for ExternalPrecedingCase
 @admin.register(ExternalPrecedingCase)
 class ExternalPrecedingCaseAdmin(admin.ModelAdmin):
     list_display = ('primary_case_number', 'decision_date', 'ponente', 'related_case')
@@ -151,15 +115,12 @@ class ExternalPrecedingCaseAdmin(admin.ModelAdmin):
     autocomplete_fields = ['related_case']
 
 
-# Admin for Keyword (optional, since handled inline)
 @admin.register(Keyword)
 class KeywordAdmin(admin.ModelAdmin):
-    list_display = ('text', 'case')
+    list_display = ('text',)
     search_fields = ('text',)
-    autocomplete_fields = ['case']
 
 
-# Admin for CaseSummary (optional, since handled inline)
 @admin.register(CaseSummary)
 class CaseSummaryAdmin(admin.ModelAdmin):
     list_display = ('case',)

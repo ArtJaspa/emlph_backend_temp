@@ -153,31 +153,37 @@ def migrate_case_from_xml(xml_content, dry_run=False):
         full_text=case_data['full_text'],
         ponente=case_data['ponente'],
         division=case_data['division'],
+        identification=case_data['identification'],
+        publication=case_data['publication'],
         raw_xml=ET.tostring(root, encoding='unicode')
     )
-    # Extract and attach practice areas
 
     if not dry_run:
         new_case.save()
 
+    # Practice Areas
     practice_area_elements = judgment.findall('.//phillaw:practiceArea', ns)
     for pa_el in practice_area_elements:
         pa_name = pa_el.attrib.get('type') or pa_el.text
         if pa_name:
             pa_name = pa_name.strip()
             if not dry_run:
-                practice_area_obj, _ = PracticeArea.objects.get_or_create(name=pa_name)
-                new_case.practice_areas.add(practice_area_obj)
+                pa_obj, _ = PracticeArea.objects.get_or_create(name=pa_name)
+                new_case.practice_areas.add(pa_obj)
 
+    # Keywords (ManyToManyField)
     keywords = []
     keyword_elements = judgment.findall('.//phillaw:keyword', ns)
     for kw in keyword_elements:
         text = kw.attrib.get('value') or kw.text
         if text:
-            keywords.append(text.strip())
+            keyword_text = text.strip()
+            keywords.append(keyword_text)
             if not dry_run:
-                Keyword.objects.create(case=new_case, text=text.strip())
+                keyword_obj, _ = Keyword.objects.get_or_create(text=keyword_text)
+                new_case.keywords.add(keyword_obj)
 
+    # Summary
     general_summary = ''
     summary_el = safe_find('summary')
     if summary_el is not None:

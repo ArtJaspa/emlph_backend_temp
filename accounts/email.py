@@ -1,26 +1,22 @@
-from djoser import email
-import requests
-import os
-from djoser.email import PasswordResetEmail as DjoserPasswordResetEmail
+from djoser.email import ActivationEmail as DjoserActivationEmail
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
 from django.conf import settings
 
-RESEND_API_KEY = os.getenv("RESEND_API_KEY")
-
-
-class CustomPasswordResetEmail(DjoserPasswordResetEmail):
+class CustomActivationEmail(DjoserActivationEmail):
     def get_context_data(self):
         context = super().get_context_data()
         context["domain"] = settings.FRONTEND_DOMAIN.replace("https://", "").replace("http://", "")
-        context["site_name"] = "EmpowerLawPh"
+        context["site_name"] = "EmpowerLawPH"
+        context["activation_url"] = f"{context['protocol']}://{context['domain']}/{context['url']}"
         return context
 
-class CustomActivationEmail(email.ActivationEmail):
     def send(self, to, **kwargs):
         context = self.get_context_data()
-        activation_url = f"{context['protocol']}://{context['domain']}/{context['url']}"
-
         subject = "Activate your EmpowerLawPH account"
-        html_body = f"""
+
+        # You can also render from a template file instead of embedding HTML here
+        html_content = f"""
             <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f7fa; padding: 40px;">
                 <div style="max-width: 600px; margin: auto; background: #ffffff; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); overflow: hidden;">
                     <div style="background-color: #0070c0; padding: 20px; text-align: center;">
@@ -35,7 +31,7 @@ class CustomActivationEmail(email.ActivationEmail):
                             Thank you for registering with EmpowerLawPH. Please click the button below to activate your account:
                         </p>
                         <p style="text-align: center; margin: 30px 0;">
-                            <a href="{activation_url}"
+                            <a href="{context['activation_url']}"
                                style="background-color: #0070c0; color: #ffffff; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">
                                 Activate Account
                             </a>
@@ -44,7 +40,7 @@ class CustomActivationEmail(email.ActivationEmail):
                             If the button doesn't work, copy and paste this link into your browser:
                         </p>
                         <p style="font-size: 14px; color: #0070c0; word-break: break-word;">
-                            {activation_url}
+                            {context['activation_url']}
                         </p>
                         <hr style="margin: 40px 0; border: none; border-top: 1px solid #eeeeee;" />
                         <p style="font-size: 14px; color: #999999;">
@@ -56,19 +52,23 @@ class CustomActivationEmail(email.ActivationEmail):
             </div>
         """
 
-        response = requests.post(
-            "https://api.resend.com/emails",
-            headers={
-                "Authorization": f"Bearer {RESEND_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "from": "EmpowerLawPH <onboarding@resend.dev>",
-                "to": to,
-                "subject": subject,
-                "html": html_body,
-            },
-        )
+        # Plain text version for fallback
+        text_content = f"""
+        You're receiving this email because you need to finish activation process on {context['site_name']}.
 
-        if response.status_code >= 400:
-            print("❌ Resend Email Error:", response.status_code, response.text)
+        Please go to the following page to activate your account:
+        {context['activation_url']}
+
+        Thanks for using our site!
+        The {context['site_name']} team
+        """
+
+        # Compose and send email
+        email_message = EmailMultiAlternatives(
+            subject=subject,
+            body=text_content,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[to],
+        )
+        email_message.attach_alternative(html_content, "text/html")
+        email_message.send()

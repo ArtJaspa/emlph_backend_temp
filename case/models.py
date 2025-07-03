@@ -12,6 +12,12 @@ class PracticeArea(models.Model):
     def __str__(self):
         return f'{self.name}'
 
+class Keyword(models.Model):
+    text = models.CharField(max_length=500)
+    def __str__(self) -> str:
+        return f'{self.text}'
+
+
 class Case(models.Model):
     id = models.CharField(primary_key=True, max_length=50, editable=False)
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, null=True)
@@ -56,6 +62,7 @@ class Case(models.Model):
 
     migrated_at = models.DateField(auto_now_add=True)
     updated_at = models.DateField(auto_now=True)
+    keywords = models.ManyToManyField(Keyword, related_name="cases", blank=True)
 
     def save(self, *args, **kwargs):
         if not self.slug and self.primary_case_number and self.decision_date:
@@ -116,18 +123,14 @@ class ExternalPrecedingCase(models.Model):
 
     pdf_file = models.FileField(upload_to="documents/", null=True, blank=True)
 
-class Keyword(models.Model):
-    text = models.CharField(max_length=500)
-    case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name="keywords")
-
 
 class CaseSummary(models.Model):
-    general = models.TextField(null=True)
-    key_facts = models.TextField()
-    legal_issues = models.TextField()
-    decision = models.TextField()
-    relevant_principles = models.TextField()
-    implications = models.TextField()
+    general = models.TextField(null=True, blank=True)
+    key_facts = models.TextField(null=True, blank=True)
+    legal_issues = models.TextField(null=True, blank=True)
+    decision = models.TextField(null=True, blank=True)
+    relevant_principles = models.TextField(null=True, blank=True)
+    implications = models.TextField(null=True, blank=True)
     case = models.OneToOneField(Case, on_delete=models.CASCADE, related_name="summary")
 
     def __str__(self):
