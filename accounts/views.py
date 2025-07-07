@@ -88,7 +88,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
             value=str(refresh.access_token),
             httponly=True,
             secure=settings.COOKIE_SECURE,
-            samesite='Lax',
+            samesite='None',
             max_age=int(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].total_seconds())
         )
         response.set_cookie(
@@ -122,7 +122,7 @@ class CustomTokenRefreshView(APIView):
             value=access_token,
             httponly=True,
             secure=settings.COOKIE_SECURE,
-            samesite='Lax',
+            samesite='None',
             max_age=int(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].total_seconds())
         )
         return response

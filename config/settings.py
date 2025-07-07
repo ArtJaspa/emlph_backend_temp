@@ -58,7 +58,8 @@ ROOT_URLCONF = 'config.urls'
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = getenv('CORS_ALLOWED_ORIGINS', '').split(',')
 CSRF_TRUSTED_ORIGINS = [
-    "http://192.168.1.65:3000"
+    "http://192.168.1.65:3000",
+    "http://10.160.153.135:3000"
 ]
 
 TEMPLATES = [
