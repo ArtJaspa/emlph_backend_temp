@@ -2,8 +2,8 @@ from rest_framework.serializers import ModelSerializer, DateTimeField
 from .models import Highlight
 
 class HighlightSerializer(ModelSerializer):
-    created_at = DateTimeField(format="%b %d, %Y %I:%M %p")
-    updated_at = DateTimeField(format="%b %d, %Y %I:%M %p")
+    created_at = DateTimeField(format="%b %d, %Y %I:%M %p", read_only=True)
+    updated_at = DateTimeField(format="%b %d, %Y %I:%M %p", read_only=True)
 
     class Meta:
         model = Highlight

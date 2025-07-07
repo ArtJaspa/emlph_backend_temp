@@ -6,6 +6,8 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView
 )
 
+from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.authentication import authenticate
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -59,16 +61,72 @@ class CustomTokenObtainPairView(TokenObtainPairView):
     permission_classes = [AllowAny]
 
     def post(self, request, *args, **kwargs):
-        response = super().post(request, *args, **kwargs)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = serializer.user
+        refresh = RefreshToken.for_user(user)
+
+        # Update last login
+        user.last_login = now()
+        user.save(update_fields=['last_login'])
+
+        # Log login event
+        request_obj = self.request
+        ip_address = request_obj.META.get("REMOTE_ADDR")
+        user_agent = request_obj.META.get("HTTP_USER_AGENT")
+        LoginLog.objects.create(user=user, ip_address=ip_address, user_agent=user_agent)
+
+        response = Response({
+            'is_staff': user.is_staff,
+            'is_superuser': user.is_superuser,
+        }, status=status.HTTP_200_OK)
+
+        # Set HttpOnly cookies
+        response.set_cookie(
+            key='access',
+            value=str(refresh.access_token),
+            httponly=True,
+            secure=settings.COOKIE_SECURE,
+            samesite='Lax',
+            max_age=int(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].total_seconds())
+        )
+        response.set_cookie(
+            key='refresh',
+            value=str(refresh),
+            httponly=True,
+            secure=settings.COOKIE_SECURE,
+            samesite='Lax',
+            max_age=int(settings.SIMPLE_JWT['REFRESH_TOKEN_LIFETIME'].total_seconds())
+        )
 
         return response
 
 
-class CustomTokenRefreshView(TokenRefreshView):
+class CustomTokenRefreshView(APIView):
     def post(self, request, *args, **kwargs):
-        response = super().post(request, *args, **kwargs)
+        refresh_token = request.COOKIES.get('refresh')
 
+        if not refresh_token:
+            return Response({'detail': 'Refresh token missing'}, status=400)
+
+        try:
+            token = RefreshToken(refresh_token)
+            access_token = str(token.access_token)
+        except InvalidToken:
+            return Response({'detail': 'Invalid refresh token'}, status=400)
+
+        response = Response(status=200)
+        response.set_cookie(
+            key='access',
+            value=access_token,
+            httponly=True,
+            secure=settings.COOKIE_SECURE,
+            samesite='Lax',
+            max_age=int(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].total_seconds())
+        )
         return response
+
 class CustomTokenVerifyView(TokenVerifyView):
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)
@@ -77,11 +135,8 @@ class CustomTokenVerifyView(TokenVerifyView):
 class LogoutView(APIView):
     def post(self, request):
         response = Response(status=status.HTTP_204_NO_CONTENT)
-        # response.delete_cookie('access')
-        # response.delete_cookie('refresh')
-
-        #Log logout here
-
+        response.delete_cookie('access')
+        response.delete_cookie('refresh')
         return response
 
 class UserUpdateView(APIView):

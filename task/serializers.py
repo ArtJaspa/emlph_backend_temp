@@ -3,6 +3,7 @@ from case.serializers import CaseContentSerializer, CaseMetadataSerializer
 from .models import Task
 from accounts.serializers import UserSerializer
 from django.utils.timezone import localtime
+from case.utils import calculate_case_size, format_bytes
 
 
 class TaskSerializer(ModelSerializer):
@@ -12,12 +13,14 @@ class TaskSerializer(ModelSerializer):
     end_time = SerializerMethodField()
     date_assigned = SerializerMethodField()
     assigned_to = UserSerializer()
+    byte_size = SerializerMethodField()
+    readable_byte_size = SerializerMethodField()
 
     class Meta:
         model = Task
         fields = [
             'id', 'case', 'assigned_to', 'date_assigned',
-            'start_time', 'end_time', 'processing_time', 'status','case'
+            'start_time', 'end_time', 'processing_time', 'status','case','byte_size','readable_byte_size'
         ]
 
     def get_processing_time(self, obj: Task):
@@ -37,6 +40,12 @@ class TaskSerializer(ModelSerializer):
         if obj.main_end_time:
             return localtime(obj.main_end_time).strftime("%b %d, %Y %I:%M:%S %p")
         return None
+    def get_byte_size(self,obj):
+        return calculate_case_size(obj.case)
+
+
+    def get_readable_byte_size(self,obj):
+        return format_bytes(self.get_byte_size(obj))
 
 class SMEProductivitySerializer(Serializer):
     id = IntegerField()

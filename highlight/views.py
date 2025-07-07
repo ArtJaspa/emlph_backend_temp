@@ -22,6 +22,7 @@ class HighlightsView(APIView):
         if serializer.is_valid():
             serializer.save(user = request.user, case = case)
             return Response(status=status.HTTP_201_CREATED, data = serializer.data)
+        print(serializer.errors)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def patch(self, request, highlight_id):

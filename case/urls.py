@@ -27,7 +27,8 @@ from .views import (
     ExportAllCasesAsZipView,
     RawCasesView,
     download,
-    MostDownloadedCasesView
+    MostDownloadedCasesView,
+    ExternalPrecedingCasesView
 )
 from highlight.views import HighlightsView
 
@@ -44,7 +45,9 @@ urlpatterns = [
     path('keywords', KeywordsView.as_view()),
     path('raw', RawCasesView.as_view()),
     path('export-all-xml', ExportAllCasesAsZipView.as_view()),
-    path('summaries/<int:summary_id>', CaseSummaryView.as_view()),
+    path('export-selected-xml', CaseXMLExportView.as_view()),
+    path('export-selected-xml', CaseXMLExportView.as_view()),
+    path('external-direct-histories', ExternalPrecedingCasesView.as_view()),
 
     path('<str:slug_or_id>', CaseView.as_view(), name='case-detail'),
     path('<str:case_id>/summary', CaseSummaryView.as_view(), name='case-summary'),

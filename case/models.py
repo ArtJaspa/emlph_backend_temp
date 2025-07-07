@@ -17,7 +17,6 @@ class Keyword(models.Model):
     def __str__(self) -> str:
         return f'{self.text}'
 
-
 class Case(models.Model):
     id = models.CharField(primary_key=True, max_length=50, editable=False)
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, null=True)
@@ -122,7 +121,6 @@ class ExternalPrecedingCase(models.Model):
     division = models.CharField(max_length = 255,null=True, blank=True)
 
     pdf_file = models.FileField(upload_to="documents/", null=True, blank=True)
-
 
 class CaseSummary(models.Model):
     general = models.TextField(null=True, blank=True)

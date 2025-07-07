@@ -11,6 +11,7 @@ from rest_framework.serializers import (
 )
 
 from .handlers import CaseXMLHandler
+from .utils import calculate_case_size, format_bytes
 
 from .models import (
     Case,
@@ -32,9 +33,11 @@ class CaseMetadataSerializer(ModelSerializer):
     decision_date = DateField(format="%B %d, %Y",read_only=True)
     migrated_at = DateField(format="%B %d, %Y",read_only=True)
     is_bookmarked = SerializerMethodField()
+    byte_size = SerializerMethodField()
+    readable_byte_size = SerializerMethodField()
     class Meta:
         model = Case
-        fields = ['id','slug','primary_title','primary_case_number','decision_date','ponente','division','fallo', 'practice_areas','opinion','motion','is_bookmarked','migrated_at']
+        fields = ['id','slug','primary_title','primary_case_number','decision_date','ponente','division','fallo', 'practice_areas','opinion','motion','is_bookmarked','migrated_at','byte_size','readable_byte_size']
 
 
     def get_is_bookmarked(self, obj):
@@ -43,6 +46,12 @@ class CaseMetadataSerializer(ModelSerializer):
         if not user or user.is_anonymous:
             return False
         return obj.bookmarked_by.filter(id=user.id).exists()
+
+    def get_byte_size(self,obj):
+        return calculate_case_size(obj)
+
+    def get_readable_byte_size(self,obj):
+        return format_bytes(self.get_byte_size(obj))
 
 class CaseDownloadCountSerializer(ModelSerializer):
     downloads = SerializerMethodField()
@@ -71,9 +80,10 @@ class CaseCitationsSerializer(ModelSerializer):
         return [citation for citation in CaseXMLHandler(obj).get_citations() if citation["text"] != obj.primary_case_number]
 
 class ExternalPrecedingCaseSerializer(ModelSerializer):
+    related_case = CaseMetadataSerializer()
     class Meta:
         model = ExternalPrecedingCase
-        fields = ['fallo','primary_title','primary_case_number','decision_date','division','ponente','pdf_file']
+        fields = ['id','fallo','primary_title','primary_case_number','decision_date','division','ponente','pdf_file','related_case']
 
 class RecentlyOpenedCasesSerializer(ModelSerializer):
     case = CaseMetadataSerializer()

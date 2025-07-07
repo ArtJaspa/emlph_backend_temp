@@ -5,6 +5,8 @@ from django.utils.timezone import now
 from django.contrib.auth import get_user_model
 import calendar
 from highlight.models import Highlight
+from logs.models import LoginLog
+from analytics.models import ApiLog
 
 User = get_user_model()
 
@@ -163,3 +165,80 @@ def get_highlight_and_note_metrics(group_by='daily'):
         "highlights": highlights,
         "notes": notes
     }
+
+
+def get_login_and_traffic_metrics(group_by='daily'):
+    trunc_map = {
+        'daily': TruncDay,
+        'weekly': TruncWeek,
+        'monthly': TruncMonth,
+        'yearly': TruncYear,
+    }
+    trunc_func = trunc_map.get(group_by, TruncDay)
+    current_time = now()
+
+    # Login aggregation
+    login_queryset = (
+        LoginLog.objects
+        .annotate(period=trunc_func('timestamp'))
+        .values('period')
+        .annotate(login_count=Count('id'))
+    )
+
+    # API usage aggregation
+    api_queryset = (
+        ApiLog.objects
+        .annotate(period=trunc_func('timestamp'))
+        .values('period')
+        .annotate(api_count=Count('id'))
+    )
+
+    login_metrics = defaultdict(int)
+    api_metrics = defaultdict(int)
+
+    for item in login_queryset:
+        date = item['period']
+        label = generate_label(group_by, date, current_time)
+        login_metrics[label] += item['login_count']
+
+    for item in api_queryset:
+        date = item['period']
+        label = generate_label(group_by, date, current_time)
+        api_metrics[label] += item['api_count']
+
+    # Determine ordered labels
+    if group_by == 'daily':
+        ordered_labels = WEEKDAYS
+    elif group_by == 'weekly':
+        ordered_labels = [f"Week {i}" for i in range(1, 6)]
+    elif group_by == 'monthly':
+        ordered_labels = MONTHS[:current_time.month]
+    elif group_by == 'yearly':
+        ordered_labels = sorted(set(login_metrics.keys()) | set(api_metrics.keys()))
+    else:
+        ordered_labels = sorted(set(login_metrics.keys()) | set(api_metrics.keys()))
+
+    logins = [{"label": label, "count": login_metrics.get(label, 0)} for label in ordered_labels]
+    traffic = [{"label": label, "count": api_metrics.get(label, 0)} for label in ordered_labels]
+
+    return {
+        "logins": logins,
+        "traffic": traffic
+    }
+
+
+def generate_label(group_by, date, current_time):
+    if group_by == 'daily':
+        return date.strftime('%A')
+    elif group_by == 'weekly':
+        if date.month == current_time.month and date.year == current_time.year:
+            week_num = (date.day - 1) // 7 + 1
+            return f"Week {week_num}"
+        else:
+            return date.strftime('%b %d')
+    elif group_by == 'monthly':
+        return date.strftime('%B') if date.year == current_time.year else date.strftime('%B %Y')
+    elif group_by == 'yearly':
+        return str(date.year)
+    else:
+        return str(date)

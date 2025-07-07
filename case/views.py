@@ -5,7 +5,7 @@ from rest_framework.decorators import api_view
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.serializers import ModelSerializer
-from case.models import (Case, PracticeArea, RecentlyOpenedCase, CaseCitation, Keyword, CaseSummary)
+from case.models import (Case, PracticeArea, RecentlyOpenedCase, CaseCitation, Keyword, CaseSummary, ExternalPrecedingCase)
 from task.models import Task
 from case.serializers import (CaseMetadataSerializer, CaseCitationsSerializer, ExternalPrecedingCaseSerializer, RecentlyOpenedCasesSerializer, CaseContentSerializer, MostSearchedCaseSerializer, CitationAnalysisSerializer,  CaseSummarySerializer, CaseDownloadCountSerializer)
 from task.serializers import TaskSerializer
@@ -35,7 +35,7 @@ class RawCasesView(APIView):
     pagination_class = CasePagination
     def get(self, request):
         paginator = self.pagination_class()
-        queryset = Case.objects.filter(is_assigned=False)
+        queryset = Case.objects.filter(is_assigned=False).order_by('id')
         paginated_queryset = paginator.paginate_queryset(queryset, request)
         serializer = CaseMetadataSerializer(paginated_queryset, many=True)
         return paginator.get_paginated_response(serializer.data)
@@ -229,20 +229,41 @@ class MostSearchedCaseView(APIView):
 
 
 class CaseXMLExportView(APIView):
-    def get(self, request, case_id):
-        try:
-            case = Case.objects.get(id=case_id)
-            if not case.raw_xml:
-                return Response({"detail": "This case has no raw_xml content."}, status=status.HTTP_404_NOT_FOUND)
+    def get(self, request, case_id=None):
+        # If a single case_id is provided via URL
+        if case_id:
+            try:
+                case = Case.objects.get(id=case_id)
+                if not case.raw_xml:
+                    return Response({"detail": "This case has no raw_xml content."}, status=status.HTTP_404_NOT_FOUND)
+                filename = f"{case.slug or case.primary_case_number or 'case'}.xml"
+                response = HttpResponse(case.raw_xml, content_type='application/xml')
+                response['Content-Disposition'] = f'attachment; filename="{filename}"'
+                return response
+            except Case.DoesNotExist:
+                return Response({"detail": "Case not found."}, status=status.HTTP_404_NOT_FOUND)
 
-            filename = f"{case.slug or case.primary_case_number or 'case'}.xml"
-            response = HttpResponse(case.raw_xml, content_type='application/xml')
-            response['Content-Disposition'] = f'attachment; filename="{filename}"'
-            return response
+        # If multiple case_ids are provided via query string
+        case_ids = request.GET.getlist('case_ids')
+        if not case_ids:
+            return Response({"detail": "Provide at least one case_id or use /<case_id>/ URL."}, status=status.HTTP_400_BAD_REQUEST)
 
-        except Case.DoesNotExist:
-            return Response({"detail": "Case not found."}, status=status.HTTP_404_NOT_FOUND)
+        cases = Case.objects.filter(id__in=case_ids)
+        if not cases.exists():
+            return Response({"detail": "No valid cases found."}, status=status.HTTP_404_NOT_FOUND)
 
+        # Create a zip file in memory
+        zip_buffer = io.BytesIO()
+        with zipfile.ZipFile(zip_buffer, "w") as zip_file:
+            for case in cases:
+                if case.raw_xml:
+                    filename = f"{case.slug or case.primary_case_number or f'case_{case.id}'}.xml"
+                    zip_file.writestr(filename, case.raw_xml)
+
+        zip_buffer.seek(0)
+        response = HttpResponse(zip_buffer.read(), content_type='application/zip')
+        response['Content-Disposition'] = 'attachment; filename="cases_export.zip"'
+        return response
 
 class ExportAllCasesAsZipView(APIView):
     def get(self, request):
@@ -428,6 +449,15 @@ class MostDownloadedCasesView(APIView):
         serializer = CaseDownloadCountSerializer(queryset, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+class ExternalPrecedingCasesView(APIView):
+    permission_classes = [IsStaffUser]
+    pagination_class = CasePagination
+    def get(self, request):
+        paginator = self.pagination_class()
+        queryset = ExternalPrecedingCase.objects.all()
+        paginated_queryset = paginator.paginate_queryset(queryset, request)
+        serializer = ExternalPrecedingCaseSerializer(paginated_queryset, many=True)
+        return paginator.get_paginated_response(serializer.data)
 
 # class DownloadCaseWithHighlightsView(APIView):
 #     def post(self, request, case_id):

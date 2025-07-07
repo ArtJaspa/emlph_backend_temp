@@ -36,12 +36,12 @@ def convert_xml_to_html(elem, ns, note_eid=None, is_footnote_ref=False):
         citation_type = elem.attrib.get('type')
         if citation_type == 'publication':
             return f"<p class='publication'>{content}</p>"
+        elif citation_type == 'case':
+            return f"<h2 class='case-date'>{content}</h2>"
         else:
-            return ''
+            return content
     elif tag == 'division':
         return f"<div class='court' ><strong>{content}</strong></div>"
-    elif tag == 'docNumber':
-        return f"<div class='case-number'>{content}</div>"
     elif tag == 'docTitle':
         return f"<h1 class='case-title'>{content}</h1>"
     elif tag == 'ponente':

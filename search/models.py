@@ -56,8 +56,6 @@ class SearchLog(models.Model):
                 display_parts.append(f"{key}: {value}")
         return ", ".join(display_parts) if display_parts else "No filters"
 
-
-
 class PopularSearch(models.Model):
     """Aggregated popular searches for performance"""
     query = models.CharField(max_length=500, unique=True, db_index=True)
@@ -70,3 +68,6 @@ class PopularSearch(models.Model):
 
     def __str__(self):
         return f"'{self.query}' ({self.search_count} searches)"
+
+class SearchQueryLog(models.Model):
+    pass
