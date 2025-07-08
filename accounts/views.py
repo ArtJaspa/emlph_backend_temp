@@ -80,6 +80,10 @@ class CustomTokenObtainPairView(TokenObtainPairView):
         response = Response({
             'is_staff': user.is_staff,
             'is_superuser': user.is_superuser,
+
+               # ✅ TEMP: Include tokens in response body
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
         }, status=status.HTTP_200_OK)
 
         # Set HttpOnly cookies
@@ -88,7 +92,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
             value=str(refresh.access_token),
             httponly=True,
             secure=settings.COOKIE_SECURE,
-            samesite='None',
+            samesite='Lax',
             max_age=int(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].total_seconds())
         )
         response.set_cookie(
@@ -122,7 +126,7 @@ class CustomTokenRefreshView(APIView):
             value=access_token,
             httponly=True,
             secure=settings.COOKIE_SECURE,
-            samesite='None',
+            samesite='Lax',
             max_age=int(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].total_seconds())
         )
         return response
