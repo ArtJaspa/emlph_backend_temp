@@ -80,10 +80,6 @@ class CustomTokenObtainPairView(TokenObtainPairView):
         response = Response({
             'is_staff': user.is_staff,
             'is_superuser': user.is_superuser,
-
-               # ✅ TEMP: Include tokens in response body
-            'access': str(refresh.access_token),
-            'refresh': str(refresh),
         }, status=status.HTTP_200_OK)
 
         # Set HttpOnly cookies
