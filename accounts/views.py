@@ -166,7 +166,7 @@ class UserActivateView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 class VerifyAdminView(APIView):
-    def post(self, request):
+    def get(self, request):
         if request.user.is_superuser:
             return Response(status=status.HTTP_204_NO_CONTENT)
         return Response({'error':'Not an admin'}, status=status.HTTP_400_BAD_REQUEST)
