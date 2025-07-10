@@ -80,7 +80,7 @@ class CaseCitationsSerializer(ModelSerializer):
         return [citation for citation in CaseXMLHandler(obj).get_citations() if citation["text"] != obj.primary_case_number]
 
 class ExternalPrecedingCaseSerializer(ModelSerializer):
-    related_case = CaseMetadataSerializer()
+    related_case = CaseMetadataSerializer(read_only=True)
     class Meta:
         model = ExternalPrecedingCase
         fields = ['id','fallo','primary_title','primary_case_number','decision_date','division','ponente','pdf_file','related_case']
