@@ -18,6 +18,7 @@ from rest_framework.permissions import AllowAny, IsAdminUser
 from django.utils.timezone import now
 from .pagination import UsersPagination
 from django.shortcuts import get_object_or_404
+from .auth_backends import JWTAuthFromCookie
 from logs.models import LoginLog
 
 from .serializers import (
@@ -104,6 +105,8 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
 
 class CustomTokenRefreshView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
     def post(self, request, *args, **kwargs):
         refresh_token = request.COOKIES.get('refresh')
 
@@ -133,6 +136,8 @@ class CustomTokenVerifyView(TokenVerifyView):
 
 
 class LogoutView(APIView):
+    authentication_classes = [JWTAuthFromCookie]
+    permission_classes = [IsAuthenticated]
     def post(self, request):
         response = Response(status=status.HTTP_204_NO_CONTENT)
         response.delete_cookie('access')
