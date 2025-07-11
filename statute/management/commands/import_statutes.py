@@ -83,73 +83,73 @@ class Command(BaseCommand):
             subject_areas=[practice_area.attrib.get("type")] if practice_area is not None else []
         )
 
-        # Parse section hierarchy
-        heading_stack = []
-        current_parent = None
+        # # Parse section hierarchy
+        # heading_stack = []
+        # current_parent = None
 
-        for elem in body:
-            tag = self.strip_ns(elem.tag)
+        # for elem in body:
+        #     tag = self.strip_ns(elem.tag)
 
-            if tag == 'heading':
-                heading_text = elem.text.strip() if elem.text else ""
-                if heading_text.upper().startswith("TITLE"):
-                    level_type = 'title'
-                elif heading_text.upper().startswith("CHAPTER"):
-                    level_type = 'chapter'
-                elif heading_text.upper().startswith("ARTICLE"):
-                    level_type = 'article'
-                else:
-                    level_type = 'section'
+        #     if tag == 'heading':
+        #         heading_text = elem.text.strip() if elem.text else ""
+        #         if heading_text.upper().startswith("TITLE"):
+        #             level_type = 'title'
+        #         elif heading_text.upper().startswith("CHAPTER"):
+        #             level_type = 'chapter'
+        #         elif heading_text.upper().startswith("ARTICLE"):
+        #             level_type = 'article'
+        #         else:
+        #             level_type = 'section'
 
-                section = StatuteSection.objects.create(
-                    statute=statute,
-                    parent=None,  # Will be adjusted below
-                    level=level_type,
-                    identifier=heading_text,
-                    heading='',
-                    text=''
-                )
-                heading_stack.append((level_type, section))
-                current_parent = section
+        #         section = StatuteSection.objects.create(
+        #             statute=statute,
+        #             parent=None,  # Will be adjusted below
+        #             level=level_type,
+        #             identifier=heading_text,
+        #             heading='',
+        #             text=''
+        #         )
+        #         heading_stack.append((level_type, section))
+        #         current_parent = section
 
-            elif tag == 'p':
-                heading_el = elem.find('ns:heading', ns)
-                if heading_el is not None:
-                    ident = heading_el.text.strip()
-                    text = ''.join(elem.itertext()).replace(ident, '').strip()
-                    section = StatuteSection.objects.create(
-                        statute=statute,
-                        parent=current_parent,
-                        level='article',
-                        identifier=ident,
-                        heading='',
-                        text=text
-                    )
-                else:
-                    # Paragraph or extra clause
-                    text = ''.join(elem.itertext()).strip()
-                    if text:
-                        StatuteSection.objects.create(
-                            statute=statute,
-                            parent=current_parent,
-                            level='paragraph',
-                            identifier='',
-                            heading='',
-                            text=text
-                        )
+        #     elif tag == 'p':
+        #         heading_el = elem.find('ns:heading', ns)
+        #         if heading_el is not None:
+        #             ident = heading_el.text.strip()
+        #             text = ''.join(elem.itertext()).replace(ident, '').strip()
+        #             section = StatuteSection.objects.create(
+        #                 statute=statute,
+        #                 parent=current_parent,
+        #                 level='article',
+        #                 identifier=ident,
+        #                 heading='',
+        #                 text=text
+        #             )
+        #         else:
+        #             # Paragraph or extra clause
+        #             text = ''.join(elem.itertext()).strip()
+        #             if text:
+        #                 StatuteSection.objects.create(
+        #                     statute=statute,
+        #                     parent=current_parent,
+        #                     level='paragraph',
+        #                     identifier='',
+        #                     heading='',
+        #                     text=text
+        #                 )
 
-            elif tag == 'ol':
-                for li in elem.findall('ns:li', ns):
-                    li_text = ''.join(li.itertext()).strip()
-                    if li_text:
-                        StatuteSection.objects.create(
-                            statute=statute,
-                            parent=current_parent,
-                            level='paragraph',
-                            identifier='',
-                            heading='',
-                            text=li_text
-                        )
+        #     elif tag == 'ol':
+        #         for li in elem.findall('ns:li', ns):
+        #             li_text = ''.join(li.itertext()).strip()
+        #             if li_text:
+        #                 StatuteSection.objects.create(
+        #                     statute=statute,
+        #                     parent=current_parent,
+        #                     level='paragraph',
+        #                     identifier='',
+        #                     heading='',
+        #                     text=li_text
+        #                 )
 
     def strip_ns(self, tag):
         return tag.split('}', 1)[-1] if '}' in tag else tag
