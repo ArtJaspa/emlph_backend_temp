@@ -1,11 +1,12 @@
 # serializers.py
 from djoser.serializers import UserCreateSerializer,UserSerializer
 from accounts.models import User
+from rest_framework.serializers import ModelSerializer, DateTimeField
 
 class UserCreateSerializer(UserCreateSerializer):
     class Meta:
         model = User
-        fields = ('id', 'email', 'password', 'first_name', 'last_name', 'occupation', 'company')
+        fields = ('id', 'email', 'password', 'first_name', 'last_name', 'occupation', 'company','is_staff','is_superuser')
 
     def create(self, validated_data):
         occupation = validated_data.pop('occupation', None)
@@ -19,6 +20,23 @@ class UserCreateSerializer(UserCreateSerializer):
         return user
 
 class UserSerializer(UserSerializer):
+    last_login = DateTimeField(
+    format="%B %d, %Y %I:%M:%S %p",  # Full month name
+    required=False
+)
     class Meta:
-        model = CustomUser
-        fields = ('id', 'email', 'first_name', 'last_name', 'occupation', 'company')
+        model = User
+        fields = ('id', 'email', 'first_name', 'last_name', 'occupation', 'company','is_active','is_staff','is_superuser','last_login','profile_image')
+        ref_name = 'AccountsUserSerializer'
+
+
+
+class CurrentUserSerializer(ModelSerializer):
+    class Meta:
+        model = User
+        fields = ['first_name', 'last_name', 'email','is_superuser','is_staff']
+
+class EditProfileSerializer(ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["profile_image","first_name","last_name", "occupation", "company"]

@@ -1,0 +1,85 @@
+/* ---- General admin appearance ---- */
+body {
+    font-family: 'Segoe UI', 'Inter', sans-serif;
+}
+
+.sidebar {
+    background-color: #141f2b;
+    border-right: 1px solid #2a2f3a;
+}
+
+/* Sidebar items */
+.sidebar .nav-link {
+    color: #d6d9e0 !important;
+    font-size: 15px;
+    transition: all 0.2s ease;
+    border-radius: 8px;
+}
+
+.sidebar .nav-link:hover {
+    background-color: #1e2a3a !important;
+    color: #ffffff !important;
+}
+
+/* Active link */
+.sidebar .nav-link.active {
+    background-color: #2a3d59 !important;
+    color: #ffffff !important;
+}
+
+/* Icons */
+.sidebar .nav-link i {
+    margin-right: 8px;
+    font-size: 16px;
+}
+
+/* Add color to specific FA icons via class */
+.fa-gavel {
+    color: #4caf50 !important; /* Green */
+}
+.fa-envelope {
+    color: #ffc107 !important; /* Yellow */
+}
+.fa-align-left {
+    color: #00bcd4 !important; /* Cyan */
+}
+.fa-tags {
+    color: #f06292 !important; /* Pink */
+}
+.fa-highlighter {
+    color: #e91e63 !important; /* Bright pink */
+}
+.fa-history {
+    color: #9c27b0 !important; /* Purple */
+}
+
+/* Header bar */
+.navbar {
+    background-color: #1b2838;
+    color: #ffffff;
+}
+
+/* User menu and dropdown */
+.navbar .nav-item > a {
+    color: #ffffff !important;
+}
+
+.dropdown-menu {
+    background-color: #2a3d59;
+    border-color: #2a3d59;
+}
+
+.dropdown-menu a {
+    color: #ffffff !important;
+}
+
+/* Forms and input fields */
+input, select, textarea {
+    border-radius: 6px !important;
+}
+
+/* Footer */
+#footer {
+    background-color: #141f2b;
+    color: #888;
+}
