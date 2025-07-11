@@ -5,6 +5,7 @@ from .helpers import convert_xml_to_html
 from case.helpers import wrap_text_with_ref
 from .models import Case
 from typing import List
+from itertools import count
 class CaseXMLHandler:
     def __init__(self, case:Case):
         self.ns = {'phillaw': 'redphil/resources/schema'}
@@ -194,6 +195,7 @@ class CaseXMLHandler:
     def get_citations(self):
             citations = []
             refs = self.root.xpath('.//phillaw:ref[not(ancestor::phillaw:note)]', namespaces=self.ns)
+            # ref_texts = set()
             ref_texts = set()
             for ref in refs:
                 text = ''.join(ref.itertext()).strip()
@@ -202,15 +204,17 @@ class CaseXMLHandler:
                 doc_id = ref.attrib.get('doc-id', '')
                 citation_type = ref.attrib.get('type', '')
                 ref_data = {"text": text, "href": href, "treatment": treatment, "doc_id": doc_id, "type": citation_type}
-                if text not in ref_texts:
-                    ref_texts.add(text)
-                    citations.append(ref_data)
+                # if text not in ref_texts:
+                #     ref_texts.add(text)
+                #     citations.append(ref_data)
+                citations.append(ref_data)
             return citations
 
     def to_html(self):
         if self.root is None:
             return None
-        return convert_xml_to_html(self.root, self.ns)
+        citation_counter = count()
+        return convert_xml_to_html(self.root, self.ns, citation_counter=citation_counter)
 
     def get_updated_xml(self):
         if self.root is None:

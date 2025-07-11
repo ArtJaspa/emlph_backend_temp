@@ -9,7 +9,7 @@ from django.utils.html import escape
 from lxml import etree, html as lxml_html
 from lxml.html import tostring
 
-def convert_xml_to_html(elem, ns, note_eid=None, is_footnote_ref=False):
+def convert_xml_to_html(elem, ns, note_eid=None, is_footnote_ref=False, citation_counter=None):
     tag = elem.tag.split('}')[-1]
     content = elem.text or ''
 
@@ -23,7 +23,7 @@ def convert_xml_to_html(elem, ns, note_eid=None, is_footnote_ref=False):
         return f"<div class='footnote'>{note_content}</div>"
 
     for child in elem:
-        content += convert_xml_to_html(child, ns, note_eid=note_eid, is_footnote_ref=is_footnote_ref)
+        content += convert_xml_to_html(child, ns, note_eid=note_eid, is_footnote_ref=is_footnote_ref, citation_counter=citation_counter)
         if child.tail:
             content += (child.tail or '')
 
@@ -60,6 +60,7 @@ def convert_xml_to_html(elem, ns, note_eid=None, is_footnote_ref=False):
                 ref_content += child.tail
         return f'<a href="#ref{note_eid}" id="{note_eid}" class="note-ref" data-note-eid="{note_eid}">{ref_content}</a>'
     elif tag == 'ref':
+        citation_index = next(citation_counter) if citation_counter else -1
         href = elem.attrib.get('href', '#')
         doc_id = elem.attrib.get('doc-id', '')
         treatment = elem.attrib.get('treatment', '')
@@ -78,7 +79,8 @@ def convert_xml_to_html(elem, ns, note_eid=None, is_footnote_ref=False):
         if ponente: attrs += f' data-ponente="{ponente}"'
         if cite_type: attrs += f' data-citation-type="{cite_type}"'
         if not is_footnote_ref:
-            return f'<span class="citation" {attrs}>{content}</span>'
+            return f'<span class="citation" id="citation-{doc_id}" data-index="{citation_index}" {attrs}>{content}</span>'
+
         return f'<a href="#{note_eid}" target="_blank" rel="noopener noreferrer">{content}</a>'
 
     elif tag == 'sup':
