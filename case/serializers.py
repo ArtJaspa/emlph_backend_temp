@@ -35,6 +35,7 @@ class CaseMetadataSerializer(ModelSerializer):
     is_bookmarked = SerializerMethodField()
     byte_size = SerializerMethodField()
     readable_byte_size = SerializerMethodField()
+
     class Meta:
         model = Case
         fields = ['id','slug','primary_title','primary_case_number','decision_date','ponente','division','fallo', 'practice_areas','opinion','motion','is_bookmarked','migrated_at','byte_size','readable_byte_size']
@@ -52,6 +53,17 @@ class CaseMetadataSerializer(ModelSerializer):
 
     def get_readable_byte_size(self,obj):
         return format_bytes(self.get_byte_size(obj))
+
+class CaseUndoRedoStatusSerializer(Serializer):
+    can_undo = SerializerMethodField()
+    can_redo = SerializerMethodField()
+
+    def get_can_undo(self, obj):
+        return obj.xml_history.filter(is_undo=False).exists()
+
+    def get_can_redo(self, obj):
+        return obj.xml_history.filter(is_undo=True).exists()
+
 
 class CaseDownloadCountSerializer(ModelSerializer):
     downloads = SerializerMethodField()

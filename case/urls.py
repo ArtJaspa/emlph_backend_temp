@@ -28,7 +28,10 @@ from .views import (
     RawCasesView,
     download,
     MostDownloadedCasesView,
-    ExternalPrecedingCasesView
+    ExternalPrecedingCasesView,
+    undo_case_edit,
+    redo_case_edit,
+    case_undo_redo_status
 )
 from highlight.views import HighlightsView
 
@@ -70,6 +73,7 @@ urlpatterns = [
     path('<str:case_id>/add-document-id', update_citation_ref),
     path('<str:case_id>/update-citation-treatment', update_citation_ref),
     path('<str:case_id>/update-citation-type', update_citation_ref),
-
-
+     path('<str:case_id>/undo', undo_case_edit, name='case-undo'),
+    path('<str:case_id>/redo', redo_case_edit, name='case-redo'),
+    path('<str:case_id>/undo-redo-status', case_undo_redo_status, name='undo-redo-status'),
 ]

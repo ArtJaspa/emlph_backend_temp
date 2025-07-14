@@ -1,6 +1,11 @@
 import sys
-from .models import Case
+from .models import Case, CaseXMLHistory
+    
+# utils.py
 
+
+def save_case_history(case: Case):
+    CaseXMLHistory.objects.create(case=case, xml_content=case.raw_xml)
 
 def format_bytes(size):
     # 2**10 = 1024
