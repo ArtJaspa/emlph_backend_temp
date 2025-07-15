@@ -93,9 +93,11 @@ class CaseCitationsSerializer(ModelSerializer):
 
 class ExternalPrecedingCaseSerializer(ModelSerializer):
     related_case = CaseMetadataSerializer(read_only=True)
+
     class Meta:
         model = ExternalPrecedingCase
-        fields = ['id','fallo','primary_title','primary_case_number','decision_date','division','ponente','pdf_file','related_case']
+        fields = ['id','fallo','primary_title','primary_case_number','decision_date','division','ponente','pdf_file','related_case','created_at','updated_at']
+        read_only_fields = ['created_at', 'updated_at']
 
 class RecentlyOpenedCasesSerializer(ModelSerializer):
     case = CaseMetadataSerializer()

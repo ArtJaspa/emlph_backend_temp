@@ -102,7 +102,7 @@ class PullCaseView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         random_case = Case.objects.filter(is_assigned = False).first()
-        # random_case = Case.objects.filter(is_assigned = False, id="834ead31-fa18-4254-a047-7d6f5f102b9a").first()
+        # random_case = Case.objects.filter(is_assigned = False, id="fdcfbe9e-0790-459e-8425-f7ecdaa04594").first()
         if not random_case:
             return Response({'detail': 'No unassigned cases left.'}, status=status.HTTP_404_NOT_FOUND)
         task = Task.objects.create(

@@ -119,6 +119,8 @@ class ExternalPrecedingCase(models.Model):
     decision_date = models.DateField()
     ponente = models.CharField(max_length = 255, null=True, blank=True)
     division = models.CharField(max_length = 255,null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     pdf_file = models.FileField(upload_to="documents/", null=True, blank=True)
 
