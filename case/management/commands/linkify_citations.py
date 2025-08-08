@@ -30,12 +30,14 @@ class Command(BaseCommand):
 
 def linkify_case_citations(case:Case):
     handler = CaseXMLHandler(case)
+    has_removed = handler.remove_empty_refs()
     refs = handler.get_refs()
-    updated = False
+    updated = has_removed
     for c in refs:
         text = ''.join(c.itertext()).strip()
         if not text:
             continue
+        citation_type = determine_citation_type(text)
         case_found = Case.objects.filter(primary_case_number__icontains=text).exclude(id = case.id).first()
 
         if case_found:
@@ -58,8 +60,12 @@ def linkify_case_citations(case:Case):
 
             updated = True
             c.set('treatment', 'cited')
-        c.set('type', determine_citation_type(text))
+        updated |= handler.update_ref(
+                ref_text=text,
+                citation_type=citation_type,
+            )
     return handler.get_updated_xml(),updated
+
 
 
 def determine_citation_type(text):
@@ -67,9 +73,24 @@ def determine_citation_type(text):
 
     # Patterns for different citation types
     patterns = {
-        'case': [r'\b(g\.r\.|gr)\s*no\.?\s*\d+', r'\b(a\.c\.|b\.m\.|udk|adm|case)\s*no\.?\s*\d+'],
-        'statute': [r'\b(republic act|ra)\s*(no\.?\s*)?\d+', r'\b(article)\s*\d+', r'\brpc\b', r'\b(administrative order|ao)\s*\d+', r'\bsection\s*\d+'],
-        'rule': [r'\brule\s*\d+', r'rules of court'],
+        'case': [
+            r'\b(g\.r\.|gr)\s*no\.?\s*\d+',
+            r'\b(a\.c\.|b\.m\.|udk|adm|case|consulta)\s*no\.?\s*\d+',
+            r'\bca-g\.r\.\s*\w+\s*no\.?\s*\d+',
+            r'\bsc-g\.r\.\s*\w+\s*no\.?\s*\d+',
+            r'\b[\w\s\.\-&]+v[.\s]+[\w\s\.\-&]+',  # general name v. name pattern
+        ],
+        'statute': [
+            r'\b(republic act|ra|act)\s*(no\.?\s*)?\d+',
+            r'\b(article)\s*\d+',
+            r'\brpc\b',
+            r'\b(administrative order|ao)\s*\d+',
+            r'\bsection\s*\d+'
+        ],
+        'rule': [
+            r'\brule\s*\d+',
+            r'rules of court'
+        ],
     }
 
     # Check text against patterns
@@ -77,4 +98,4 @@ def determine_citation_type(text):
         if any(re.search(pattern, text) for pattern in patterns_list):
             return citation_type
 
-    return 'none'
+    return ''

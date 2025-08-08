@@ -3,7 +3,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from django.core.management.base import BaseCommand
 from django.utils.text import slugify
-from statute.models import Statute, StatuteSection
+from statute.models import Statute
 
 
 class Command(BaseCommand):

@@ -98,7 +98,7 @@ class SearchView(APIView):
             rank=SearchRank(search_vector, search_query),
             headline=search_headline,
             hit_count=RawSQL(hit_count_sql, sql_params)
-        ).order_by(sort_by).distinct()
+        ).filter(rank__gt=0.001).order_by(sort_by).distinct()
 
         # ✅ Apply filters
         if practice_area:

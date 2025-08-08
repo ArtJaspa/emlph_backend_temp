@@ -119,6 +119,8 @@ class ExternalPrecedingCase(models.Model):
     decision_date = models.DateField()
     ponente = models.CharField(max_length = 255, null=True, blank=True)
     division = models.CharField(max_length = 255,null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     pdf_file = models.FileField(upload_to="documents/", null=True, blank=True)
 
@@ -133,3 +135,14 @@ class CaseSummary(models.Model):
 
     def __str__(self):
         return f'{self.case} summary'
+
+
+
+class CaseXMLHistory(models.Model):
+    case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name="xml_history")
+    xml_content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_undo = models.BooleanField(default=False)  # for redo tracking
+
+    class Meta:
+        ordering = ['-created_at']

@@ -5,9 +5,9 @@ from rest_framework.decorators import api_view
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.serializers import ModelSerializer
-from case.models import (Case, PracticeArea, RecentlyOpenedCase, CaseCitation, Keyword, CaseSummary, ExternalPrecedingCase)
+from case.models import (Case, PracticeArea, RecentlyOpenedCase, CaseCitation, Keyword, CaseSummary, ExternalPrecedingCase, CaseXMLHistory)
 from task.models import Task
-from case.serializers import (CaseMetadataSerializer, CaseCitationsSerializer, ExternalPrecedingCaseSerializer, RecentlyOpenedCasesSerializer, CaseContentSerializer, MostSearchedCaseSerializer, CitationAnalysisSerializer,  CaseSummarySerializer, CaseDownloadCountSerializer)
+from case.serializers import (CaseMetadataSerializer, CaseCitationsSerializer, ExternalPrecedingCaseSerializer, RecentlyOpenedCasesSerializer, CaseContentSerializer, MostSearchedCaseSerializer, CitationAnalysisSerializer,  CaseSummarySerializer, CaseDownloadCountSerializer, CaseUndoRedoStatusSerializer)
 from task.serializers import TaskSerializer
 from highlight.models import Highlight
 from rest_framework import serializers
@@ -29,6 +29,7 @@ from .helpers import embed_highlights_into_html_lxml_safe
 from django.utils.text import slugify
 from xhtml2pdf import pisa
 from django.http import FileResponse
+from .utils import save_case_history
 
 class RawCasesView(APIView):
     permission_classes = [IsStaffUser]
@@ -459,44 +460,6 @@ class ExternalPrecedingCasesView(APIView):
         serializer = ExternalPrecedingCaseSerializer(paginated_queryset, many=True)
         return paginator.get_paginated_response(serializer.data)
 
-# class DownloadCaseWithHighlightsView(APIView):
-#     def post(self, request, case_id):
-#         user = request.user
-#         case_obj = get_object_or_404(Case, id=case_id)
-#         highlights = Highlight.objects.filter(case=case_obj, user=user)
-
-#         # Step 1: Convert raw XML to base HTML
-#         xml_handler = CaseXMLHandler(case_obj)
-
-#         html_string = f"""
-# <html>
-#   <head>
-#     <meta charset="utf-8">
-#     <style>
-#       body {{ font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; }}
-#       mark {{ padding: 0 2px; border-radius: 2px; }}
-#     </style>
-#   </head>
-#   <body>
-#     {xml_handler.to_html()}
-#   </body>
-# </html>
-# """
-
-
-#         # Step 2: Apply highlights and generate final PDF-ready HTML
-#         final_html  = embed_highlights_into_html_lxml_safe(html_string, list(highlights))
-#         print(final_html)
-
-#         # Step 3: Render to PDF
-#         response = HttpResponse(content_type='application/pdf')
-#         response['Content-Disposition'] = f'attachment; filename="{case_obj.slug or "case"}.pdf"'
-
-#         pisa_status = pisa.CreatePDF(final_html, dest=response)
-#         if pisa_status.err:
-#             return Response({'error': 'PDF generation failed'}, status=500)
-
-#         return response
 
 @api_view(['POST'])
 def download(request, case_id):
@@ -527,7 +490,7 @@ def add_new_ref_citation(request, case_id):
         return Response({'error':'Target text is required.'}, status=status.HTTP_400_BAD_REQUEST)
     if case is None:
         return Response({'error':'Case is not found'}, status=status.HTTP_400_BAD_REQUEST)
-
+    save_case_history(case)
     xml_handler = CaseXMLHandler(case)
     xml_handler.create_new_ref(target_text)
     xml_root = xml_handler.get_updated_xml()
@@ -548,24 +511,39 @@ def get_case_by_slug_or_id(identifier):
 
 @api_view(['PATCH'])
 def update_fallo(request, case_id):
+    try:
+        case_obj = Case.objects.get(id = case_id)
+    except Exception as error:
+        pass
     return update_case_field(request, case_id, field_name='fallo')
 
 
 @api_view(['PATCH'])
 def update_opinion(request, case_id):
+    try:
+        case_obj = Case.objects.get(id = case_id)
+    except Exception as error:
+        pass
     return update_case_field(request, case_id, field_name='opinion', field_label='Opinion')
 
 
 @api_view(['PATCH'])
 def update_motion(request, case_id):
+    try:
+        case_obj = Case.objects.get(id = case_id)
+    except Exception as error:
+        pass
     return update_case_field(request, case_id, field_name='motion', field_label='Pending incident', request_key='pendingIncident')
 
 @api_view(['DELETE'])
 def delete_citation(request, case_id):
     target_text = request.data.get('target_text')
+    print(target_text)
     if not target_text:
         return Response({'error': '"target_text" is required.'}, status=status.HTTP_400_BAD_REQUEST)
     current_case = get_object_or_404(Case, id = case_id)
+    save_case_history(current_case)
+
     xml_handler = CaseXMLHandler(current_case)
     xml_handler.remove_ref_tags(target_text)
     current_case.raw_xml = xml_handler.get_updated_xml()
@@ -582,6 +560,7 @@ def update_citation_ref(request, case_id):
     citation_type = request.data.get('type')
 
     current_case = get_object_or_404(Case, pk=case_id)
+    save_case_history(current_case)
     xml_handler = CaseXMLHandler(current_case)
     if not target_text:
         return Response({'error': '"target_text" is required.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -611,7 +590,6 @@ def update_citation_ref(request, case_id):
 
     if citation_type:
         update_kwargs['citation_type'] = citation_type
-    print(update_kwargs)
     if xml_handler.update_ref(**update_kwargs):
         current_case.raw_xml = xml_handler.get_updated_xml()
         current_case.save()
@@ -630,3 +608,55 @@ def update_case_field(request, case_id, field_name, field_label=None, request_ke
     setattr(case_obj, field_name, value)
     case_obj.save()
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+# views.py
+
+@api_view(['POST'])
+def undo_case_edit(request, case_id):
+    case = get_object_or_404(Case, id=case_id)
+    current_xml = case.raw_xml
+
+    last_history = CaseXMLHistory.objects.filter(case=case, is_undo=False).first()
+    if not last_history:
+        return Response({'error': 'No undo history available.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Save current state to redo stack
+    CaseXMLHistory.objects.create(case=case, xml_content=current_xml, is_undo=True)
+
+    # Restore previous state
+    case.raw_xml = last_history.xml_content
+    case.save()
+
+    # Remove it from undo stack
+    last_history.delete()
+
+    return Response({'message': 'Undo successful.'}, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+def redo_case_edit(request, case_id):
+    case = get_object_or_404(Case, id=case_id)
+    current_xml = case.raw_xml
+
+    redo_entry = CaseXMLHistory.objects.filter(case=case, is_undo=True).first()
+    if not redo_entry:
+        return Response({'error': 'No redo history available.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Save current state to undo stack
+    CaseXMLHistory.objects.create(case=case, xml_content=current_xml, is_undo=False)
+
+    # Restore redo state
+    case.raw_xml = redo_entry.xml_content
+    case.save()
+
+    # Remove from redo stack
+    redo_entry.delete()
+
+    return Response({'message': 'Redo successful.'}, status=status.HTTP_200_OK)
+
+
+@api_view(['GET'])
+def case_undo_redo_status(request, case_id):
+    case = get_object_or_404(Case, id=case_id)
+    serializer = CaseUndoRedoStatusSerializer(instance=case)
+    return Response(serializer.data, status=200)
