@@ -69,7 +69,7 @@ class CustomActivationEmail(DjoserActivationEmail):
             subject=subject,
             body=text_content,
             from_email=settings.DEFAULT_FROM_EMAIL,
-            to=[to],
+            to=to,
         )
         email_message.attach_alternative(html_content, "text/html")
         email_message.send()
@@ -139,7 +139,7 @@ class CustomPasswordResetEmail(DjoserPasswordResetEmail):
             subject=subject,
             body=text_content,
             from_email=settings.DEFAULT_FROM_EMAIL,
-            to=[to],
+            to=to,
         )
         email_message.attach_alternative(html_content, "text/html")
         email_message.send()
