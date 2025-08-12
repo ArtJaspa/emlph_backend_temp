@@ -1,7 +1,13 @@
 # serializers.py
 from djoser.serializers import UserCreateSerializer,UserSerializer
 from accounts.models import User
-from rest_framework.serializers import ModelSerializer, DateTimeField
+from rest_framework.serializers import ModelSerializer, DateTimeField, ImageField
+
+class PrefixedImageField(ImageField):
+    def to_representation(self, value):
+        if not value:
+            return None
+        return f"api/media/{value.name}"
 
 class UserCreateSerializer(UserCreateSerializer):
     class Meta:
@@ -24,6 +30,7 @@ class UserSerializer(UserSerializer):
     format="%B %d, %Y %I:%M:%S %p",  # Full month name
     required=False
 )
+    profile_image = PrefixedImageField(read_only=True)
     class Meta:
         model = User
         fields = ('id', 'email', 'first_name', 'last_name', 'occupation', 'company','is_active','is_staff','is_superuser','last_login','profile_image')

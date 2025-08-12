@@ -1,3 +1,4 @@
+from re import IGNORECASE
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
@@ -66,7 +67,7 @@ class PrecedingCasesView(APIView):
                 "id": None if is_external else case.id,
                 "primary_title": case.primary_title,
                 "primary_case_number": case.primary_case_number,
-                "decision_date": case.decision_date,
+                "decision_date": case.decision_date.strftime('%B %d, %Y'),
                 "fallo": case.fallo,
                 "pdf_file": case.pdf_file.url if is_external and case.pdf_file else None
             }
@@ -503,10 +504,11 @@ def add_new_ref_citation(request, case_id):
     return Response({'message':'Success'},status=status.HTTP_204_NO_CONTENT)
 
 def get_case_by_slug_or_id(identifier):
-    try:
-        uuid_obj = uuid.UUID(identifier)
-        return get_object_or_404(Case, pk=uuid_obj)
-    except (ValueError, Case.DoesNotExist):
+    # Check if identifier is exactly 8 hex characters (your PK format)
+    import re
+    if re.fullmatch(r"[0-9A-Fa-f]{8}", identifier, re.IGNORECASE):
+        return get_object_or_404(Case, pk=identifier.upper())
+    else:
         return get_object_or_404(Case, slug=identifier)
 
 @api_view(['PATCH'])

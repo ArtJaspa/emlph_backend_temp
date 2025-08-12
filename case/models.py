@@ -3,6 +3,8 @@ from django.core.exceptions import ValidationError
 from django.conf import settings
 import uuid
 from django.utils.text import slugify
+import random
+import re, hashlib
 
 USER = settings.AUTH_USER_MODEL
 
@@ -17,9 +19,18 @@ class Keyword(models.Model):
     def __str__(self) -> str:
         return f'{self.text}'
 
+def generate_case_id(primary_case_number, decision_date):
+    # Remove "No.", spaces, dots, dashes, etc.
+    cleaned_number = re.sub(r'[^A-Za-z0-9]', '', primary_case_number.replace("No", ""))
+    # Format date to YYYYMMDD
+    date_str = decision_date.strftime("%Y%m%d")
+    raw  =  f"{cleaned_number}{date_str}"
+    hash_val = hashlib.sha256(raw.encode()).hexdigest()[:8]
+    return hash_val.upper()
+
 class Case(models.Model):
     id = models.CharField(primary_key=True, max_length=50, editable=False)
-    uuid = models.UUIDField(default=uuid.uuid4, editable=False, null=True)
+    uuid = models.CharField(max_length=50, editable=False, unique=True)
     slug = models.CharField(max_length=255, null=True, blank=True,  unique=True)
     publication = models.CharField(max_length=100, null=True, blank=True)
     identification = models.CharField(max_length=100, null=True, blank=True)
@@ -55,7 +66,7 @@ class Case(models.Model):
     fallo = models.TextField(null=True, blank=True)
 
     views = models.PositiveIntegerField(default=0)
-    is_linked = models.BooleanField(default=False) #tells if case is already scanned to auto link
+    is_linked = models.BooleanField(default=False) 
     is_assigned = models.BooleanField(default=False)
     download_count = models.PositiveIntegerField(default=0)
 
@@ -68,10 +79,15 @@ class Case(models.Model):
             date_str = self.decision_date.strftime('%B-%d-%Y')
             base_slug = f"{self.primary_case_number}-{date_str}".lower().replace(',', '')
             self.slug = slugify(base_slug)
+        
+        # Generate case ID if not set
+        if not self.id:
+            self.id = generate_case_id(self.primary_case_number, self.decision_date)
+
         super().save(*args, **kwargs)
 
     def clean(self):
-        super().clean() # Call parent clean method
+        super().clean() 
         if Case.objects.filter(primary_case_number=self.primary_case_number, decision_date=self.decision_date).exclude(id=self.id).exists():
             raise ValidationError(
                 {'primary_number': f"A case with the GR Number {self.primary_case_number} and Decision Date {self.decision_date} already exists."}

@@ -115,12 +115,13 @@ def migrate_case_from_xml(xml_content, dry_run=False):
     def safe_text(path):
         el = safe_find(path)
         return ''.join(el.itertext()).strip() if el is not None else None
+        
 
     case_id = judgment.attrib.get('name')
     if not case_id:
         raise ValueError("Missing judgment 'name' attribute")
 
-    if not dry_run and Case.objects.filter(id=case_id).exists():
+    if not dry_run and Case.objects.filter(uuid=case_id).exists():
         raise ValueError(f"Case with ID '{case_id}' already exists.")
 
     decision_date_el = safe_find('date')
@@ -131,7 +132,7 @@ def migrate_case_from_xml(xml_content, dry_run=False):
         decision_date = date.today()
 
     case_data = {
-        'id': case_id,
+        'uuid': case_id,
         'primary_case_number': safe_text('docNumber'),
         'primary_title': safe_text('docTitle'),
         'decision_date': decision_date,
@@ -146,7 +147,7 @@ def migrate_case_from_xml(xml_content, dry_run=False):
         raise ValueError("Missing one or more required fields.")
 
     new_case = Case(
-        id=case_data['id'],
+        uuid=case_data['uuid'],
         primary_case_number=case_data['primary_case_number'],
         primary_title=case_data['primary_title'],
         decision_date=case_data['decision_date'],

@@ -24,9 +24,9 @@ schema_view = get_schema_view(
 
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
     path('api/', include(
 [
+    path('admin/', admin.site.urls),
     path('auth/', include('accounts.urls')),
     path('auth/', include('djoser.urls.jwt')),
     path('auth/', include('djoser.urls')),
@@ -37,9 +37,10 @@ urlpatterns = [
     path('tasks/', include('task.urls')),
     path('contact/', include('contact.urls')),
     path('statutes/', include('statute.urls')),
-]
-    )),
-      path('docs/', schema_view.with_ui('swagger', cache_timeout=0), name='swagger-ui'),
+    path('docs/', schema_view.with_ui('swagger', cache_timeout=0), name='swagger-ui'),
     path('redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='redoc'),
     re_path(r'^swagger(?P<format>\.json|\.yaml)$', schema_view.without_ui(cache_timeout=0), name='schema-json'),
+]
+    )),
+
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

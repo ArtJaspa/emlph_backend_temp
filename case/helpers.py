@@ -50,6 +50,8 @@ def convert_xml_to_html(elem, ns, note_eid=None, is_footnote_ref=False, citation
         return f"<p>{content}</p>"
     elif tag == 'heading':
         return f"<h2>{content}</h2>"
+    elif tag == "notes":
+        return f"<div class='notes-container'>{content}</div>"
     elif tag == 'noteRef':
         href = elem.attrib.get('href', '#')
         note_eid = href.lstrip('#')
@@ -70,7 +72,7 @@ def convert_xml_to_html(elem, ns, note_eid=None, is_footnote_ref=False, citation
         gr_number = elem.attrib.get('primary_case_number', '')
         cite_type = elem.attrib.get('type', '')
 
-        attrs = f' href="{href}"'
+        attrs = f' href="/empowerlaph/{href}"'
         if doc_id: attrs += f' data-doc-id="{doc_id}"'
         if treatment: attrs += f' data-treatment="{treatment}"'
         if title: attrs += f' data-title="{title}"'
@@ -97,6 +99,8 @@ def convert_xml_to_html(elem, ns, note_eid=None, is_footnote_ref=False, citation
         if note_eid:
             return f'<sup><a id="ref{note_eid}" href="#{note_eid}">{content}</a></sup>'
         return f"<sup>{content}</sup>"
+    elif tag == "summary":
+        return f""
     elif tag == 'i':
         return f"<i>{content}</i>"
     elif tag == 'b':

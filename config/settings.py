@@ -99,7 +99,7 @@ COOKIE_SECURE = not DEBUG
 
 # DJOSER Settings
 DJOSER = {
-    'PASSWORD_RESET_CONFIRM_URL': '/reset-password/{uid}/{token}',
+
     'LOGIN_FIELD': 'email',
     "PERMISSIONS": {
         "user_create": ["rest_framework.permissions.AllowAny"],
@@ -111,26 +111,23 @@ DJOSER = {
         "current_user": "accounts.serializers.UserSerializer",
         "user_create": "accounts.serializers.UserCreateSerializer",
     },
-    'ACTIVATION_URL': 'activate/{uid}/{token}',
-    'SEND_ACTIVATION_EMAIL': True,
 
-    'SEND_CONFIRMATION_EMAIL': True,
-
-    'SEND_PASSWORD_RESET_EMAIL': True,
-    'EMAIL': {
-        'activation': 'accounts.email.CustomActivationEmail',
-        'password_reset':'accounts.email.CustomPasswordResetEmail'
-    },
+    # 'ACTIVATION_URL': 'activate/{uid}/{token}',
+    # 'SEND_ACTIVATION_EMAIL': True,
+    # 'PASSWORD_RESET_CONFIRM_URL': '/reset-password/{uid}/{token}',
+    # 'SEND_CONFIRMATION_EMAIL': True,
+    # 'SEND_PASSWORD_RESET_EMAIL': True,
+    # 'EMAIL': {
+    #     'activation': 'accounts.email.CustomActivationEmail',
+    #     'password_reset':'accounts.email.CustomPasswordResetEmail'
+    # },
 }
 
 # Email Config
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-# EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 EMAIL_HOST = getenv('EMAIL_HOST')
-EMAIL_PORT = getenv('EMAIL_PORT')
-EMAIL_HOST_USER = getenv('EMAIL_HOST_USER')
-EMAIL_HOST_PASSWORD = getenv('EMAIL_HOST_PASSWORD')
-EMAIL_USE_TLS = getenv('EMAIL_USE_TLS', 'True') == 'True'
+EMAIL_PORT = int(getenv('EMAIL_PORT',587))
+# EMAIL_USE_TLS = getenv('EMAIL_USE_TLS', 'True') == 'True'
 DEFAULT_FROM_EMAIL = getenv('DEFAULT_FROM_EMAIL')
 SITE_NAME = getenv('SITE_NAME', 'EmpowerLawPH')
 DOMAIN = getenv('DOMAIN', '127.0.0.1:3000')
@@ -184,7 +181,7 @@ USE_TZ = True
 
 # Static and Media
 STATIC_URL = '/static/'
-MEDIA_URL = '/media/'
+MEDIA_URL = '/api/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 STATICFILES_DIRS = [
     BASE_DIR / "static",

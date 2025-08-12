@@ -32,7 +32,7 @@ class PracticeAreaAdmin(admin.ModelAdmin):
 @admin.register(Case)
 class CaseAdmin(admin.ModelAdmin):
     list_display = (
-        'id','primary_case_number', 'decision_date', 'status',
+        'id','slug','primary_case_number', 'decision_date', 'status',
         'ponente', 'division', 'views', 'download_count'
     )
     list_filter = ('status', 'decision_date', 'practice_areas')
